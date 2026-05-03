@@ -1,0 +1,3463 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAO-Visualizer— Computer Organization & Architecture Simulator</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050a0f;
+      --panel: #0a1520;
+      --panel2: #0d1e2e;
+      --border: #1a3a5c;
+      --accent: #00d4ff;
+      --accent2: #00ff88;
+      --accent3: #ff6b35;
+      --accent4: #ffd700;
+      --accent5: #bf5fff;
+      --text: #c8e6ff;
+      --text-dim: #5a8ab0;
+      --danger: #ff4444;
+      --glow: 0 0 12px rgba(0, 212, 255, 0.4);
+      --glow2: 0 0 12px rgba(0, 255, 136, 0.4);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(ellipse at 20% 50%, rgba(0, 80, 140, 0.08) 0%, transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(0, 212, 255, 0.05) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── HEADER ─── */
+    #header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(5, 10, 15, 0.97);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      backdrop-filter: blur(10px);
+    }
+
+    #header h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.1rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    .header-badge {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      padding: 2px 8px;
+      border-radius: 3px;
+      color: var(--accent);
+    }
+
+    #clock-display {
+      margin-left: auto;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent2);
+      border-radius: 50%;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        box-shadow: 0 0 6px var(--accent2);
+      }
+
+      50% {
+        opacity: 0.3;
+        box-shadow: none;
+      }
+    }
+
+    /* ─── LAYOUT ─── */
+    #app {
+      display: grid;
+      grid-template-columns: 220px 1fr 240px;
+      grid-template-rows: auto 1fr auto;
+      min-height: calc(100vh - 55px);
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─── LEFT NAV ─── */
+    #nav {
+      grid-row: 1/3;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 12px 0;
+      overflow-y: auto;
+      max-height: calc(100vh - 55px);
+    }
+
+    .nav-section {
+      padding: 6px 14px;
+      font-size: 0.6rem;
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-top: 8px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      transition: all 0.2s;
+      border-left: 2px solid transparent;
+      font-family: 'Exo 2', sans-serif;
+    }
+
+    .nav-item:hover {
+      color: var(--text);
+      background: rgba(0, 212, 255, 0.05);
+      border-left-color: var(--accent);
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+      background: rgba(0, 212, 255, 0.08);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .nav-num {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--accent);
+      opacity: 0.6;
+      min-width: 20px;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 0.55rem;
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: rgba(255, 107, 53, 0.2);
+      color: var(--accent3);
+      border: 1px solid rgba(255, 107, 53, 0.3);
+    }
+
+    /* ─── MAIN AREA ─── */
+    #main {
+      grid-row: 1/3;
+      overflow-y: auto;
+      padding: 20px;
+      max-height: calc(100vh - 55px);
+    }
+
+    .module {
+      display: none;
+    }
+
+    .module.active {
+      display: block;
+    }
+
+    .module-header {
+      margin-bottom: 20px;
+    }
+
+    .module-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .module-sub {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .module-topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .topic-chip {
+      font-size: 0.65rem;
+      padding: 3px 8px;
+      background: rgba(0, 212, 255, 0.07);
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      border-radius: 3px;
+      color: var(--text-dim);
+    }
+
+    /* ─── RIGHT PANEL ─── */
+    #right-panel {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      max-height: calc(100vh - 55px);
+    }
+
+    .rp-section {
+      margin-bottom: 18px;
+    }
+
+    .rp-title {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+
+    /* ─── REGISTERS DISPLAY ─── */
+    .reg-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .reg-box {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 8px;
+      transition: all 0.3s;
+    }
+
+    .reg-box.highlight {
+      border-color: var(--accent);
+      box-shadow: var(--glow);
+      background: rgba(0, 212, 255, 0.08);
+    }
+
+    .reg-name {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--text-dim);
+    }
+
+    .reg-val {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--accent2);
+      font-weight: bold;
+    }
+
+    /* ─── CANVAS AREA ─── */
+    canvas {
+      display: block;
+    }
+
+    .canvas-wrap {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .canvas-label {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+    }
+
+    /* ─── CONTROLS ─── */
+    .ctrl-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      background: rgba(0, 212, 255, 0.05);
+      color: var(--accent);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(0, 212, 255, 0.15);
+      border-color: var(--accent);
+      box-shadow: var(--glow);
+    }
+
+    .btn.active-btn {
+      background: rgba(0, 212, 255, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.green {
+      border-color: var(--accent2);
+      color: var(--accent2);
+      background: rgba(0, 255, 136, 0.05);
+    }
+
+    .btn.green:hover {
+      background: rgba(0, 255, 136, 0.15);
+      box-shadow: var(--glow2);
+    }
+
+    .btn.orange {
+      border-color: var(--accent3);
+      color: var(--accent3);
+      background: rgba(255, 107, 53, 0.05);
+    }
+
+    .btn.orange:hover {
+      background: rgba(255, 107, 53, 0.15);
+    }
+
+    .btn.red {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: rgba(255, 68, 68, 0.05);
+    }
+
+    .btn.red:hover {
+      background: rgba(255, 68, 68, 0.15);
+    }
+
+    .btn.yellow {
+      border-color: var(--accent4);
+      color: var(--accent4);
+      background: rgba(255, 215, 0, 0.05);
+    }
+
+    .speed-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    .speed-ctrl input {
+      width: 80px;
+      accent-color: var(--accent);
+    }
+
+    /* ─── INFO CARDS ─── */
+    .info-card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .info-card h3 {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .info-card p,
+    .info-card li {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    .info-card ul {
+      padding-left: 16px;
+    }
+
+    /* ─── NARRATION BAR ─── */
+    #narration {
+      grid-column: 1/-1;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent2);
+      min-height: 36px;
+    }
+
+    #narration-text {
+      flex: 1;
+    }
+
+    .narration-icon {
+      color: var(--accent);
+      animation: blink 1.5s infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.3;
+      }
+
+      ;
+    }
+
+    /* ─── TABLES ─── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+    }
+
+    th {
+      background: rgba(0, 212, 255, 0.1);
+      color: var(--accent);
+      padding: 6px 10px;
+      text-align: left;
+      border: 1px solid var(--border);
+    }
+
+    td {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    tr:hover td {
+      background: rgba(0, 212, 255, 0.04);
+    }
+
+    tr.highlight-row td {
+      background: rgba(0, 212, 255, 0.12);
+      color: var(--accent2);
+    }
+
+    tr.hit-row td {
+      background: rgba(0, 255, 136, 0.1);
+      color: var(--accent2);
+    }
+
+    tr.miss-row td {
+      background: rgba(255, 68, 68, 0.1);
+      color: var(--danger);
+    }
+
+    /* ─── GATE BUILDER ─── */
+    .gate-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .gate-btn {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .gate-btn:hover,
+    .gate-btn.selected {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0, 212, 255, 0.08);
+      box-shadow: var(--glow);
+    }
+
+    /* ─── PIPELINE ─── */
+    .pipeline-stages {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .pipe-stage {
+      flex: 1;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 4px;
+      text-align: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.62rem;
+      color: var(--text-dim);
+      transition: all 0.4s;
+      min-height: 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .pipe-stage.active-stage {
+      border-color: var(--accent2);
+      background: rgba(0, 255, 136, 0.1);
+      color: var(--accent2);
+      box-shadow: var(--glow2);
+    }
+
+    .pipe-stage.stall-stage {
+      border-color: var(--danger);
+      background: rgba(255, 68, 68, 0.1);
+      color: var(--danger);
+    }
+
+    .pipe-instr {
+      font-size: 0.6rem;
+      padding: 2px 4px;
+      border-radius: 2px;
+      background: rgba(0, 212, 255, 0.15);
+      color: var(--accent);
+    }
+
+    /* ─── ASSEMBLY SANDBOX ─── */
+    .asm-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .asm-editor {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .asm-editor label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--accent);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      color: var(--accent2);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      padding: 10px;
+      border-radius: 4px;
+      resize: vertical;
+      outline: none;
+      min-height: 200px;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .asm-output {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow-y: auto;
+      max-height: 300px;
+    }
+
+    .asm-line {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      padding: 3px 6px;
+      border-radius: 3px;
+      margin-bottom: 2px;
+    }
+
+    .asm-line.exec {
+      background: rgba(0, 212, 255, 0.1);
+      color: var(--accent);
+    }
+
+    .asm-line.ok {
+      background: rgba(0, 255, 136, 0.08);
+      color: var(--accent2);
+    }
+
+    .asm-line.err {
+      background: rgba(255, 68, 68, 0.08);
+      color: var(--danger);
+    }
+
+    /* ─── QUIZ ─── */
+    .quiz-box {
+      background: var(--panel2);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .quiz-q {
+      font-size: 0.95rem;
+      color: var(--text);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .quiz-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .quiz-opt {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      color: var(--text-dim);
+    }
+
+    .quiz-opt:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .quiz-opt.correct {
+      border-color: var(--accent2);
+      background: rgba(0, 255, 136, 0.1);
+      color: var(--accent2);
+    }
+
+    .quiz-opt.wrong {
+      border-color: var(--danger);
+      background: rgba(255, 68, 68, 0.1);
+      color: var(--danger);
+    }
+
+    .quiz-score {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.4rem;
+      color: var(--accent4);
+    }
+
+    /* ─── FAULT SIM ─── */
+    .fault-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .fault-item {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+    }
+
+    .fault-name {
+      color: var(--text-dim);
+    }
+
+    .toggle-switch {
+      width: 36px;
+      height: 18px;
+      background: var(--accent2);
+      border-radius: 9px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.3s;
+    }
+
+    .toggle-switch.off {
+      background: var(--danger);
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      background: #fff;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: left 0.3s;
+    }
+
+    .toggle-switch.off::after {
+      left: 20px;
+    }
+
+    /* ─── NUMBER SYS ─── */
+    .conv-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .conv-box {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px;
+    }
+
+    .conv-box label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--accent);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .conv-box input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--accent2);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.9rem;
+      padding: 4px 0;
+      outline: none;
+    }
+
+    /* ─── MEMORY ─── */
+    .mem-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 2px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.6rem;
+    }
+
+    .mem-cell {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 4px 2px;
+      text-align: center;
+      transition: all 0.3s;
+      cursor: default;
+    }
+
+    .mem-cell.accessed {
+      border-color: var(--accent);
+      background: rgba(0, 212, 255, 0.15);
+      color: var(--accent);
+    }
+
+    .mem-cell.modified {
+      border-color: var(--accent2);
+      background: rgba(0, 255, 136, 0.12);
+      color: var(--accent2);
+    }
+
+    .mem-addr {
+      font-size: 0.5rem;
+      color: var(--text-dim);
+      display: block;
+    }
+
+    /* ─── CLOCK ─── */
+    .clock-display-large {
+      font-family: 'Orbitron', monospace;
+      font-size: 3rem;
+      color: var(--accent);
+      text-align: center;
+      text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+      margin: 16px 0;
+    }
+
+    .timing-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+    }
+
+    .timing-label {
+      width: 80px;
+      color: var(--text-dim);
+    }
+
+    .timing-wave {
+      flex: 1;
+      height: 24px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .wave-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.3s;
+    }
+
+    /* ─── SCROLLBAR ─── */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--panel);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes dataFlow {
+      0% {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+
+      50% {
+        opacity: 1;
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateX(20px);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .module.active {
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes registerFlash {
+
+      0%,
+      100% {
+        background: transparent;
+      }
+
+      50% {
+        background: rgba(0, 212, 255, 0.25);
+      }
+    }
+
+    .reg-flash {
+      animation: registerFlash 0.5s ease;
+    }
+
+    /* ─── PROGRESS ─── */
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      transition: width 0.4s;
+    }
+
+    /* RESPONSIVE */
+    @media(max-width:900px) {
+      #app {
+        grid-template-columns: 0 1fr 0;
+      }
+
+      #nav,
+      #right-panel {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- HEADER -->
+  <div id="header">
+    <h1>⬡ CAO-Visualizer Pro</h1>
+    <span class="header-badge">v2.0</span>
+    <span class="header-badge">18 MODULES</span>
+    <span class="header-badge">OFFLINE</span>
+    <div id="clock-display">
+      <div class="pulse-dot"></div>
+      CYCLE: <span id="global-cycle">0</span> &nbsp;|&nbsp; CLK: <span id="clk-state">LOW</span>
+    </div>
+  </div>
+
+  <div id="app">
+    <!-- LEFT NAV -->
+    <div id="nav">
+      <div class="nav-section">─── Layer 1: Core ───</div>
+      <div class="nav-item active" onclick="showModule('m1')"><span class="nav-num">01</span>Number Systems</div>
+      <div class="nav-item" onclick="showModule('m2')"><span class="nav-num">02</span>Logic Gates</div>
+      <div class="nav-item" onclick="showModule('m3')"><span class="nav-num">03</span>CPU Registers</div>
+      <div class="nav-item" onclick="showModule('m4')"><span class="nav-num">04</span>Fetch-Decode-Execute<span
+          class="nav-badge">HOT</span></div>
+      <div class="nav-item" onclick="showModule('m5')"><span class="nav-num">05</span>ALU Simulator</div>
+      <div class="nav-item" onclick="showModule('m6')"><span class="nav-num">06</span>Bus System</div>
+      <div class="nav-item" onclick="showModule('m7')"><span class="nav-num">07</span>Memory Organization</div>
+      <div class="nav-item" onclick="showModule('m8')"><span class="nav-num">08</span>Cache Memory</div>
+      <div class="nav-section">─── Layer 2: Advanced ───</div>
+      <div class="nav-item" onclick="showModule('m9')"><span class="nav-num">09</span>Instruction Pipeline</div>
+      <div class="nav-item" onclick="showModule('m10')"><span class="nav-num">10</span>I/O & Interrupts</div>
+      <div class="nav-item" onclick="showModule('m11')"><span class="nav-num">11</span>Bus Arbitration</div>
+      <div class="nav-item" onclick="showModule('m12')"><span class="nav-num">12</span>Control Unit</div>
+      <div class="nav-item" onclick="showModule('m13')"><span class="nav-num">13</span>Addressing Modes</div>
+      <div class="nav-item" onclick="showModule('m14')"><span class="nav-num">14</span>Performance & Timing</div>
+      <div class="nav-section">─── Layer 3: Interactive ───</div>
+      <div class="nav-item" onclick="showModule('m15')"><span class="nav-num">15</span>Assembly Sandbox<span
+          class="nav-badge">LIVE</span></div>
+      <div class="nav-item" onclick="showModule('m16')"><span class="nav-num">16</span>Quiz System</div>
+      <div class="nav-item" onclick="showModule('m17')"><span class="nav-num">17</span>Manual Clock Mode</div>
+      <div class="nav-item" onclick="showModule('m18')"><span class="nav-num">18</span>Fault Simulator</div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div id="main">
+
+      <!-- MODULE 1: NUMBER SYSTEMS -->
+      <div class="module active" id="m1">
+        <div class="module-header">
+          <div class="module-title">01 — Number Systems & Data Representation</div>
+          <div class="module-sub">Binary · Octal · Hexadecimal · Two's Complement · Floating-Point</div>
+          <div class="module-topics">
+            <span class="topic-chip">Binary</span><span class="topic-chip">Octal</span><span
+              class="topic-chip">Hexadecimal</span>
+            <span class="topic-chip">Signed Numbers</span><span class="topic-chip">Two's Complement</span><span
+              class="topic-chip">IEEE 754</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="convertNumber()">▶ Convert All Bases</button>
+          <button class="btn" onclick="showTwosComplement()">Two's Complement</button>
+          <button class="btn" onclick="showFloatViz()">IEEE 754 Float</button>
+          <button class="btn orange" onclick="animateConversion()">Animate Conversion</button>
+        </div>
+        <div class="conv-grid">
+          <div class="conv-box">
+            <label>DECIMAL (Base 10)</label>
+            <input id="dec-in" type="number" value="42" oninput="liveConvert()" placeholder="Enter decimal">
+          </div>
+          <div class="conv-box">
+            <label>BINARY (Base 2)</label>
+            <input id="bin-in" type="text" value="00101010" oninput="liveConvertFrom('bin')" placeholder="e.g. 1011">
+          </div>
+          <div class="conv-box">
+            <label>OCTAL (Base 8)</label>
+            <input id="oct-in" type="text" value="052" oninput="liveConvertFrom('oct')">
+          </div>
+          <div class="conv-box">
+            <label>HEX (Base 16)</label>
+            <input id="hex-in" type="text" value="2A" oninput="liveConvertFrom('hex')">
+          </div>
+          <div class="conv-box">
+            <label>TWO'S COMPLEMENT (8-bit)</label>
+            <input id="twos-out" type="text" readonly style="color:var(--accent3)">
+          </div>
+          <div class="conv-box">
+            <label>SIGNED VALUE</label>
+            <input id="signed-out" type="text" readonly style="color:var(--accent4)">
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:180px;">
+          <span class="canvas-label">BINARY CONVERSION STEPS</span>
+          <canvas id="c-numconv" width="720" height="180"></canvas>
+        </div>
+        <div class="info-card">
+          <h3>IEEE 754 Floating Point (32-bit)</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <div
+              style="background:rgba(255,68,68,0.15);border:1px solid var(--danger);padding:6px 12px;border-radius:4px;font-family:'Share Tech Mono',monospace;font-size:0.75rem;">
+              Sign<br><span id="float-sign" style="color:var(--danger);font-size:1.1rem;">0</span>
+            </div>
+            <div
+              style="background:rgba(0,212,255,0.1);border:1px solid var(--accent);padding:6px 12px;border-radius:4px;font-family:'Share Tech Mono',monospace;font-size:0.75rem;flex:1;">
+              Exponent (8 bits)<br><span id="float-exp" style="color:var(--accent);font-size:0.85rem;">10000100</span>
+            </div>
+            <div
+              style="background:rgba(0,255,136,0.08);border:1px solid var(--accent2);padding:6px 12px;border-radius:4px;font-family:'Share Tech Mono',monospace;font-size:0.75rem;flex:2;">
+              Mantissa (23 bits)<br><span id="float-mant"
+                style="color:var(--accent2);font-size:0.85rem;">01010000000000000000000</span>
+            </div>
+          </div>
+          <p id="float-explain" style="font-size:0.75rem;color:var(--text-dim);">42.0 = (-1)⁰ × 1.01010 × 2⁵ → Bias 127:
+            exp = 5+127 = 132 = 10000100</p>
+        </div>
+      </div>
+
+      <!-- MODULE 2: LOGIC GATES -->
+      <div class="module" id="m2">
+        <div class="module-header">
+          <div class="module-title">02 — Logic Gates & Boolean Algebra</div>
+          <div class="module-sub">AND · OR · NOT · NAND · NOR · XOR · XNOR + Truth Table Generator</div>
+          <div class="module-topics">
+            <span class="topic-chip">AND</span><span class="topic-chip">OR</span><span class="topic-chip">NOT</span>
+            <span class="topic-chip">NAND</span><span class="topic-chip">NOR</span><span
+              class="topic-chip">XOR</span><span class="topic-chip">XNOR</span>
+          </div>
+        </div>
+        <div class="gate-grid">
+          <div class="gate-btn" onclick="selectGate('AND')">AND</div>
+          <div class="gate-btn" onclick="selectGate('OR')">OR</div>
+          <div class="gate-btn" onclick="selectGate('NOT')">NOT</div>
+          <div class="gate-btn" onclick="selectGate('NAND')">NAND</div>
+          <div class="gate-btn" onclick="selectGate('NOR')">NOR</div>
+          <div class="gate-btn" onclick="selectGate('XOR')">XOR</div>
+          <div class="gate-btn" onclick="selectGate('XNOR')">XNOR</div>
+          <div class="gate-btn" onclick="selectGate('HALF_ADDER')">Half Adder</div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--text-dim);">INPUT
+              A:</label>
+            <button class="btn" id="in-a-btn" onclick="toggleInput('A')">0</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;" id="input-b-wrap">
+            <label style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--text-dim);">INPUT
+              B:</label>
+            <button class="btn" id="in-b-btn" onclick="toggleInput('B')">0</button>
+          </div>
+          <button class="btn green" onclick="evaluateGate()">▶ Evaluate</button>
+          <button class="btn" onclick="showTruthTable()">Truth Table</button>
+          <button class="btn orange" onclick="animateGate()">Animate Signal</button>
+        </div>
+        <div class="canvas-wrap" style="height:200px;">
+          <span class="canvas-label" id="gate-canvas-label">GATE: AND</span>
+          <canvas id="c-gate" width="720" height="200"></canvas>
+        </div>
+        <div class="info-card" id="truth-table-card" style="display:none;">
+          <h3 id="tt-title">AND Gate — Truth Table</h3>
+          <table id="truth-table"></table>
+        </div>
+        <div class="info-card">
+          <h3>Boolean Expression Builder</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input id="bool-expr" type="text"
+              style="flex:1;background:rgba(0,0,0,0.4);border:1px solid var(--border);color:var(--accent2);font-family:'Share Tech Mono',monospace;font-size:0.8rem;padding:7px;border-radius:4px;outline:none;"
+              placeholder="e.g. A AND B OR NOT C">
+            <button class="btn green" onclick="evalBoolExpr()">Evaluate</button>
+          </div>
+          <div id="bool-result" style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;color:var(--accent);">
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 3: CPU REGISTERS -->
+      <div class="module" id="m3">
+        <div class="module-header">
+          <div class="module-title">03 — CPU Register Organization</div>
+          <div class="module-sub">PC · IR · MAR · MBR · AC · General Purpose Registers + Data Flow</div>
+          <div class="module-topics">
+            <span class="topic-chip">Program Counter</span><span class="topic-chip">Instruction Register</span>
+            <span class="topic-chip">MAR</span><span class="topic-chip">MBR</span><span
+              class="topic-chip">Accumulator</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="animateRegisterFlow()">▶ Animate Data Flow</button>
+          <button class="btn" onclick="stepRegister()">⏭ Step</button>
+          <button class="btn orange" onclick="resetRegisters()">↺ Reset</button>
+          <button class="btn" onclick="loadRegisterDemo()">Load Demo</button>
+        </div>
+        <div class="canvas-wrap" style="height:280px;">
+          <span class="canvas-label">CPU REGISTER ORGANIZATION</span>
+          <canvas id="c-reg" width="760" height="280"></canvas>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;" id="reg-display">
+          <div class="reg-box" id="rb-pc">
+            <div class="reg-name">PC — Program Counter</div>
+            <div class="reg-val" id="rv-pc">0000</div>
+          </div>
+          <div class="reg-box" id="rb-ir">
+            <div class="reg-name">IR — Instruction Reg</div>
+            <div class="reg-val" id="rv-ir">----</div>
+          </div>
+          <div class="reg-box" id="rb-mar">
+            <div class="reg-name">MAR — Mem Addr Reg</div>
+            <div class="reg-val" id="rv-mar">0000</div>
+          </div>
+          <div class="reg-box" id="rb-mbr">
+            <div class="reg-name">MBR — Mem Buffer</div>
+            <div class="reg-val" id="rv-mbr">0000</div>
+          </div>
+          <div class="reg-box" id="rb-ac">
+            <div class="reg-name">AC — Accumulator</div>
+            <div class="reg-val" id="rv-ac">0000</div>
+          </div>
+          <div class="reg-box" id="rb-r1">
+            <div class="reg-name">R1 — General</div>
+            <div class="reg-val" id="rv-r1">0000</div>
+          </div>
+          <div class="reg-box" id="rb-r2">
+            <div class="reg-name">R2 — General</div>
+            <div class="reg-val" id="rv-r2">0000</div>
+          </div>
+          <div class="reg-box" id="rb-r3">
+            <div class="reg-name">R3 — General</div>
+            <div class="reg-val" id="rv-r3">0000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 4: FETCH-DECODE-EXECUTE -->
+      <div class="module" id="m4">
+        <div class="module-header">
+          <div class="module-title">04 — Instruction Cycle Studio</div>
+          <div class="module-sub">Fetch → Decode → Execute — Full Micro-Step Animation</div>
+          <div class="module-topics">
+            <span class="topic-chip">Instruction Format</span><span class="topic-chip">Opcode Decoding</span>
+            <span class="topic-chip">Micro-Operations</span><span class="topic-chip">Timing Cycle</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" id="fde-play-btn" onclick="fdePlay()">▶ Play Cycle</button>
+          <button class="btn" onclick="fdeStep()">⏭ Step</button>
+          <button class="btn" onclick="fdePause()">⏸ Pause</button>
+          <button class="btn orange" onclick="fdeReset()">↺ Reset</button>
+          <button class="btn yellow" onclick="fdeMicroMode()">⚡ Micro-Step</button>
+          <div class="speed-ctrl">Speed: <input type="range" id="fde-speed" min="200" max="2000" value="800" step="100">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <div
+            style="background:rgba(0,212,255,0.1);border:2px solid rgba(0,212,255,0.3);padding:8px 16px;border-radius:5px;font-family:'Share Tech Mono',monospace;font-size:0.8rem;flex:1;"
+            id="fde-phase-display">
+            PHASE: <span style="color:var(--accent);font-size:1rem;" id="fde-phase">IDLE</span>
+          </div>
+          <div
+            style="background:rgba(0,255,136,0.07);border:1px solid rgba(0,255,136,0.3);padding:8px 16px;border-radius:5px;font-family:'Share Tech Mono',monospace;font-size:0.8rem;flex:2;"
+            id="fde-micro-display">
+            MICRO-OP: <span style="color:var(--accent2);" id="fde-micro">—</span>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:300px;">
+          <span class="canvas-label">FETCH-DECODE-EXECUTE CYCLE</span>
+          <canvas id="c-fde" width="760" height="300"></canvas>
+        </div>
+        <div class="info-card">
+          <h3>Instruction Memory (Preloaded Program)</h3>
+          <table id="instr-mem-table">
+            <tr>
+              <th>Address</th>
+              <th>Instruction</th>
+              <th>Opcode</th>
+              <th>Operand</th>
+              <th>Operation</th>
+            </tr>
+            <tr>
+              <td>0000</td>
+              <td>LOAD 0010</td>
+              <td>0001</td>
+              <td>0010</td>
+              <td>AC ← M[0010]</td>
+            </tr>
+            <tr>
+              <td>0001</td>
+              <td>ADD 0011</td>
+              <td>0101</td>
+              <td>0011</td>
+              <td>AC ← AC + M[0011]</td>
+            </tr>
+            <tr>
+              <td>0002</td>
+              <td>STORE 0100</td>
+              <td>0010</td>
+              <td>0100</td>
+              <td>M[0100] ← AC</td>
+            </tr>
+            <tr>
+              <td>0003</td>
+              <td>JUMP 0000</td>
+              <td>1000</td>
+              <td>0000</td>
+              <td>PC ← 0000</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- MODULE 5: ALU -->
+      <div class="module" id="m5">
+        <div class="module-header">
+          <div class="module-title">05 — Arithmetic Logic Unit (ALU)</div>
+          <div class="module-sub">Arithmetic · Logical · Shift Operations + Flag Register Visualization</div>
+          <div class="module-topics">
+            <span class="topic-chip">ADD/SUB</span><span class="topic-chip">AND/OR/XOR</span>
+            <span class="topic-chip">Shift</span><span class="topic-chip">Carry Flag</span><span class="topic-chip">Zero
+              Flag</span><span class="topic-chip">Overflow</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
+          <div class="conv-box">
+            <label>OPERAND A (decimal)</label>
+            <input id="alu-a" type="number" value="15" min="-128" max="127">
+          </div>
+          <div class="conv-box">
+            <label>OPERAND B (decimal)</label>
+            <input id="alu-b" type="number" value="7" min="-128" max="127">
+          </div>
+          <div class="conv-box">
+            <label>OPERATION</label>
+            <select id="alu-op"
+              style="width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--accent2);font-family:'Share Tech Mono',monospace;font-size:0.8rem;padding:4px;outline:none;border-radius:3px;">
+              <option>ADD</option>
+              <option>SUB</option>
+              <option>MUL</option>
+              <option>AND</option>
+              <option>OR</option>
+              <option>XOR</option>
+              <option>NOT</option>
+              <option>SHL</option>
+              <option>SHR</option>
+              <option>CMP</option>
+            </select>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="aluExecute()">▶ Execute ALU Op</button>
+          <button class="btn orange" onclick="aluAnimate()">Animate Operation</button>
+          <button class="btn" onclick="aluBinaryView()">Show Binary</button>
+        </div>
+        <div class="canvas-wrap" style="height:240px;">
+          <span class="canvas-label">ALU OPERATION VISUALIZATION</span>
+          <canvas id="c-alu" width="760" height="240"></canvas>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+          <div class="reg-box" id="flag-carry">
+            <div class="reg-name">CARRY (C)</div>
+            <div class="reg-val" id="fv-carry">0</div>
+          </div>
+          <div class="reg-box" id="flag-zero">
+            <div class="reg-name">ZERO (Z)</div>
+            <div class="reg-val" id="fv-zero">0</div>
+          </div>
+          <div class="reg-box" id="flag-sign">
+            <div class="reg-name">SIGN (S)</div>
+            <div class="reg-val" id="fv-sign">0</div>
+          </div>
+          <div class="reg-box" id="flag-ov">
+            <div class="reg-name">OVERFLOW (V)</div>
+            <div class="reg-val" id="fv-ov">0</div>
+          </div>
+        </div>
+        <div class="info-card" id="alu-result-card">
+          <h3>ALU Result</h3>
+          <div id="alu-result-text"
+            style="font-family:'Share Tech Mono',monospace;font-size:0.85rem;line-height:1.8;color:var(--text-dim);">
+            Execute an operation to see result.</div>
+        </div>
+      </div>
+
+      <!-- MODULE 6: BUS SYSTEM -->
+      <div class="module" id="m6">
+        <div class="module-header">
+          <div class="module-title">06 — Data Transfer & Bus System</div>
+          <div class="module-sub">Address Bus · Data Bus · Control Bus + Signal Animation</div>
+          <div class="module-topics">
+            <span class="topic-chip">Address Bus</span><span class="topic-chip">Data Bus</span>
+            <span class="topic-chip">Control Bus</span><span class="topic-chip">Read/Write</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="busReadOp()">▶ Memory READ</button>
+          <button class="btn orange" onclick="busWriteOp()">▶ Memory WRITE</button>
+          <button class="btn" onclick="busIOOp()">▶ I/O Transfer</button>
+          <button class="btn" onclick="busReset()">↺ Reset</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div class="conv-box"><label>ADDRESS BUS</label><input id="bus-addr" type="text" value="0x00FF"
+              placeholder="Address"></div>
+          <div class="conv-box"><label>DATA BUS</label><input id="bus-data" type="text" value="0xAB" placeholder="Data">
+          </div>
+          <div class="conv-box"><label>CONTROL</label><input id="bus-ctrl" type="text" value="READ" readonly
+              style="color:var(--accent3)"></div>
+        </div>
+        <div class="canvas-wrap" style="height:260px;">
+          <span class="canvas-label">BUS COMMUNICATION VISUALIZATION</span>
+          <canvas id="c-bus" width="760" height="260"></canvas>
+        </div>
+      </div>
+
+      <!-- MODULE 7: MEMORY -->
+      <div class="module" id="m7">
+        <div class="module-header">
+          <div class="module-title">07 — Memory Organization</div>
+          <div class="module-sub">RAM · ROM · Memory Addressing · Read/Write Animation</div>
+          <div class="module-topics">
+            <span class="topic-chip">RAM</span><span class="topic-chip">ROM</span>
+            <span class="topic-chip">Memory Map</span><span class="topic-chip">Address Decoding</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="memRead()">▶ Memory READ</button>
+          <button class="btn orange" onclick="memWrite()">▶ Memory WRITE</button>
+          <button class="btn" onclick="memReset()">↺ Clear</button>
+          <button class="btn yellow" onclick="memFillDemo()">Load Demo Data</button>
+          <div style="display:flex;gap:6px;align-items:center;font-size:0.7rem;color:var(--text-dim);">
+            Addr: <input id="mem-addr-in" type="text" value="08"
+              style="width:40px;background:transparent;border:1px solid var(--border);color:var(--accent2);font-family:'Share Tech Mono',monospace;text-align:center;padding:3px;border-radius:3px;outline:none;">
+            Data: <input id="mem-data-in" type="text" value="FF"
+              style="width:40px;background:transparent;border:1px solid var(--border);color:var(--accent2);font-family:'Share Tech Mono',monospace;text-align:center;padding:3px;border-radius:3px;outline:none;">
+          </div>
+        </div>
+        <div class="mem-grid" id="mem-grid"></div>
+        <div class="info-card" style="margin-top:12px;">
+          <h3>Memory Map</h3>
+          <table>
+            <tr>
+              <th>Range</th>
+              <th>Type</th>
+              <th>Size</th>
+              <th>Description</th>
+            </tr>
+            <tr>
+              <td>0x0000–0x00FF</td>
+              <td style="color:var(--accent2)">RAM</td>
+              <td>256B</td>
+              <td>General Purpose</td>
+            </tr>
+            <tr>
+              <td>0x0100–0x01FF</td>
+              <td style="color:var(--accent)">ROM</td>
+              <td>256B</td>
+              <td>Bootstrap/BIOS</td>
+            </tr>
+            <tr>
+              <td>0x0200–0x02FF</td>
+              <td style="color:var(--accent3)">I/O</td>
+              <td>256B</td>
+              <td>Device Registers</td>
+            </tr>
+            <tr>
+              <td>0x0300–0x03FF</td>
+              <td style="color:var(--accent4)">STACK</td>
+              <td>256B</td>
+              <td>Stack Area</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- MODULE 8: CACHE -->
+      <div class="module" id="m8">
+        <div class="module-header">
+          <div class="module-title">08 — Cache Memory Simulation</div>
+          <div class="module-sub">Direct Mapped · Associative · Set-Associative + Hit/Miss Detection</div>
+          <div class="module-topics">
+            <span class="topic-chip">Cache Hit</span><span class="topic-chip">Cache Miss</span>
+            <span class="topic-chip">Direct Mapped</span><span class="topic-chip">Associative</span><span
+              class="topic-chip">LRU</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <select id="cache-map"
+            style="background:var(--panel2);border:1px solid var(--border);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:0.75rem;padding:6px;border-radius:4px;outline:none;">
+            <option value="direct">Direct Mapped</option>
+            <option value="assoc">Fully Associative</option>
+            <option value="set">2-Way Set Associative</option>
+          </select>
+          <button class="btn green" onclick="cacheAccess()">▶ Access Address</button>
+          <button class="btn" onclick="cacheRandom()">Random Access</button>
+          <button class="btn orange" onclick="cacheReset()">↺ Flush Cache</button>
+          <div style="display:flex;gap:6px;align-items:center;font-size:0.7rem;color:var(--text-dim);">
+            Addr: <input id="cache-addr-in" type="number" value="5" min="0" max="31"
+              style="width:45px;background:transparent;border:1px solid var(--border);color:var(--accent2);font-family:'Share Tech Mono',monospace;text-align:center;padding:3px;border-radius:3px;outline:none;">
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:10px;">
+          <div
+            style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.3);padding:6px 14px;border-radius:4px;">
+            HITS: <span id="cache-hits" style="color:var(--accent2);font-size:1.1rem;">0</span></div>
+          <div
+            style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;background:rgba(255,68,68,0.08);border:1px solid rgba(255,68,68,0.3);padding:6px 14px;border-radius:4px;">
+            MISSES: <span id="cache-misses" style="color:var(--danger);font-size:1.1rem;">0</span></div>
+          <div
+            style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.3);padding:6px 14px;border-radius:4px;">
+            HIT RATE: <span id="cache-rate" style="color:var(--accent);font-size:1.1rem;">—</span></div>
+        </div>
+        <div class="info-card">
+          <h3>Cache Contents</h3>
+          <table id="cache-table">
+            <tr>
+              <th>Line</th>
+              <th>Valid</th>
+              <th>Tag</th>
+              <th>Data Block</th>
+              <th>LRU</th>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- MODULE 9: PIPELINE -->
+      <div class="module" id="m9">
+        <div class="module-header">
+          <div class="module-title">09 — Instruction Pipelining</div>
+          <div class="module-sub">IF · ID · EX · MEM · WB + Hazard Detection + Performance</div>
+          <div class="module-topics">
+            <span class="topic-chip">IF Stage</span><span class="topic-chip">ID Stage</span><span class="topic-chip">EX
+              Stage</span>
+            <span class="topic-chip">MEM Stage</span><span class="topic-chip">WB Stage</span><span
+              class="topic-chip">Data Hazard</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" id="pipe-play-btn" onclick="pipePlay()">▶ Start Pipeline</button>
+          <button class="btn" onclick="pipeStep()">⏭ Next Cycle</button>
+          <button class="btn" onclick="pipePause()">⏸ Pause</button>
+          <button class="btn orange" onclick="pipeReset()">↺ Reset</button>
+          <button class="btn red" onclick="pipeInjectHazard()">⚠ Inject Hazard</button>
+        </div>
+        <div class="pipeline-stages" id="pipe-stages">
+          <div class="pipe-stage" id="ps-IF"><b style="color:var(--accent)">IF</b><br>Instruction Fetch<div
+              class="pipe-instr" id="pi-IF">—</div>
+          </div>
+          <div class="pipe-stage" id="ps-ID"><b style="color:var(--accent)">ID</b><br>Instruction Decode<div
+              class="pipe-instr" id="pi-ID">—</div>
+          </div>
+          <div class="pipe-stage" id="ps-EX"><b style="color:var(--accent)">EX</b><br>Execute<div class="pipe-instr"
+              id="pi-EX">—</div>
+          </div>
+          <div class="pipe-stage" id="ps-MEM"><b style="color:var(--accent)">MEM</b><br>Memory Access<div
+              class="pipe-instr" id="pi-MEM">—</div>
+          </div>
+          <div class="pipe-stage" id="ps-WB"><b style="color:var(--accent)">WB</b><br>Write Back<div class="pipe-instr"
+              id="pi-WB">—</div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:200px;">
+          <span class="canvas-label">PIPELINE TIMING DIAGRAM</span>
+          <canvas id="c-pipe" width="760" height="200"></canvas>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <div class="info-card" style="flex:1;">
+            <h3>Performance Metrics</h3>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;line-height:2;" id="pipe-perf">
+              Throughput: — &nbsp;|&nbsp; Speedup: — &nbsp;|&nbsp; Efficiency: —
+            </div>
+          </div>
+          <div class="info-card" style="flex:1;">
+            <h3>Hazard Log</h3>
+            <div id="hazard-log"
+              style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--danger);max-height:80px;overflow-y:auto;">
+              No hazards detected.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 10: I/O -->
+      <div class="module" id="m10">
+        <div class="module-header">
+          <div class="module-title">10 — Input/Output Organization</div>
+          <div class="module-sub">Programmed I/O · Interrupt-Driven · DMA Transfer</div>
+          <div class="module-topics">
+            <span class="topic-chip">I/O Devices</span><span class="topic-chip">Interrupts</span><span
+              class="topic-chip">DMA</span><span class="topic-chip">ISR</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="ioProgram()">Programmed I/O</button>
+          <button class="btn orange" onclick="ioInterrupt()">⚡ Trigger Interrupt</button>
+          <button class="btn yellow" onclick="ioDMA()">▶ DMA Transfer</button>
+          <button class="btn" onclick="ioReset()">↺ Reset</button>
+        </div>
+        <div class="canvas-wrap" style="height:280px;">
+          <span class="canvas-label">I/O ORGANIZATION</span>
+          <canvas id="c-io" width="760" height="280"></canvas>
+        </div>
+        <div class="info-card">
+          <h3>Interrupt Vector Table</h3>
+          <table>
+            <tr>
+              <th>Vector</th>
+              <th>Device</th>
+              <th>Priority</th>
+              <th>ISR Address</th>
+              <th>Status</th>
+            </tr>
+            <tr id="ivt-0">
+              <td>0x00</td>
+              <td>Keyboard</td>
+              <td>2</td>
+              <td>0x0400</td>
+              <td style="color:var(--text-dim)">IDLE</td>
+            </tr>
+            <tr id="ivt-1">
+              <td>0x01</td>
+              <td>Disk</td>
+              <td>1</td>
+              <td>0x0500</td>
+              <td style="color:var(--text-dim)">IDLE</td>
+            </tr>
+            <tr id="ivt-2">
+              <td>0x02</td>
+              <td>Timer</td>
+              <td>3</td>
+              <td>0x0600</td>
+              <td style="color:var(--text-dim)">IDLE</td>
+            </tr>
+            <tr id="ivt-3">
+              <td>0x03</td>
+              <td>Network</td>
+              <td>0</td>
+              <td>0x0700</td>
+              <td style="color:var(--text-dim)">IDLE</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- MODULE 11: BUS ARBITRATION -->
+      <div class="module" id="m11">
+        <div class="module-header">
+          <div class="module-title">11 — Bus Arbitration</div>
+          <div class="module-sub">Bus Request · Grant · Priority System + Competition Visualization</div>
+          <div class="module-topics">
+            <span class="topic-chip">Daisy Chain</span><span class="topic-chip">Centralized</span><span
+              class="topic-chip">Distributed</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="busArbRandom()">▶ Random Requests</button>
+          <button class="btn" onclick="busArbStep()">⏭ Step Arbitration</button>
+          <button class="btn orange" onclick="busArbReset()">↺ Reset</button>
+          <select id="arb-mode"
+            style="background:var(--panel2);border:1px solid var(--border);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:0.75rem;padding:6px;border-radius:4px;outline:none;">
+            <option>Daisy Chain</option>
+            <option>Fixed Priority</option>
+            <option>Round Robin</option>
+          </select>
+        </div>
+        <div class="canvas-wrap" style="height:260px;">
+          <span class="canvas-label">BUS ARBITRATION VISUALIZATION</span>
+          <canvas id="c-arb" width="760" height="260"></canvas>
+        </div>
+      </div>
+
+      <!-- MODULE 12: CONTROL UNIT -->
+      <div class="module" id="m12">
+        <div class="module-header">
+          <div class="module-title">12 — Control Unit Design</div>
+          <div class="module-sub">Hardwired Control · Microprogrammed Control</div>
+          <div class="module-topics">
+            <span class="topic-chip">Hardwired</span><span class="topic-chip">Microprogrammed</span><span
+              class="topic-chip">Control Signals</span>
+          </div>
+        </div>
+        <div class="ctrl-bar">
+          <button class="btn green" onclick="cuExecute()">▶ Execute Instruction</button>
+          <button class="btn" onclick="cuStep()">⏭ Step Signal</button>
+          <select id="cu-mode"
+            style="background:var(--panel2);border:1px solid var(--border);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:0.75rem;padding:6px;border-radius:4px;outline:none;">
+            <option>Hardwired</option>
+            <option>Microprogrammed</option>
+          </select>
+          <select id="cu-instr"
+            style="background:var(--panel2);border:1px solid var(--border);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:0.75rem;padding:6px;border-radius:4px;outline:none;">
+            <option>LOAD</option>
+            <option>STORE</option>
+            <option>ADD</option>
+            <option>JUMP</option>
+          </select>
+        </div>
+        <div class="canvas-wrap" style="height:260px;">
+          <span class="canvas-label">CONTROL UNIT SIGNAL FLOW</span>
+          <canvas id="c-cu" width="760" height="260"></canvas>
+        </div>
+        <div class="info-card">
+          <h3>Micro-instruction Sequence</h3>
+          <table id="micro-table">
+            <tr>
+              <th>Step</th>
+              <th>Signal</th>
+              <th>Source</th>
+              <th>Dest</th>
+              <th>Action</th>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- MODULE 13: ADDRESSING MODES -->
+      <div class="module" id="m13">
+        <div class="module-header">
+          <div class="module-title">13 — Addressing Modes</div>
+          <div class="module-sub">Immediate · Direct · Indirect · Register · Indexed · Relative</div>
+          <div class="module-topics">
+            <span class="topic-chip">Immediate</span><span class="topic-chip">Direct</span><span
+              class="topic-chip">Indirect</span>
+            <span class="topic-chip">Register</span><span class="topic-chip">Indexed</span><span
+              class="topic-chip">Relative</span>
+          </div>
+        </div>
+        <div class="gate-grid">
+          <div class="gate-btn" onclick="showAddrMode('immediate')">Immediate</div>
+          <div class="gate-btn" onclick="showAddrMode('direct')">Direct</div>
+          <div class="gate-btn" onclick="showAddrMode('indirect')">Indirect</div>
+          <div class="gate-btn" onclick="showAddrMode('register')">Register</div>
+          <div class="gate-btn" onclick="showAddrMode('indexed')">Indexed</div>
+          <div class="gate-btn" onclick="showAddrMode('relative')">Relative</div>
+          <div class="gate-btn" onclick="showAddrMode('autoincrement')">Auto-Increment</div>
+          <div class="gate-btn" onclick="showAddrMode('autodecrement')">Auto-Decrement</div>
+        </div>
+        <div class="canvas-wrap" style="height:240px;">
+          <span class="canvas-label">ADDRESS CALCULATION</span>
+          <canvas id="c-addr" width="760" height="240"></canvas>
+        </div>
+        <div class="info-card" id="addr-explain">
+          <h3>Select an Addressing Mode Above</h3>
+          <p>Each mode determines how the operand address is calculated from the instruction.</p>
+        </div>
+      </div>
+
+      <!-- MODULE 14: PERFORMANCE -->
+      <div class="module" id="m14">
+        <div class="module-header">
+          <div class="module-title">14 — Performance & Timing</div>
+          <div class="module-sub">Clock Cycles · Execution Time · CPI · Timing Diagrams</div>
+          <div class="module-topics">
+            <span class="topic-chip">CPI</span><span class="topic-chip">MIPS</span><span class="topic-chip">Clock
+              Rate</span><span class="topic-chip">Amdahl's Law</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <div class="conv-box"><label>CLOCK FREQ (MHz)</label><input id="perf-freq" type="number" value="100" min="1"
+              oninput="calcPerf()"></div>
+          <div class="conv-box"><label>INSTRUCTIONS</label><input id="perf-instr" type="number" value="1000"
+              oninput="calcPerf()"></div>
+          <div class="conv-box"><label>CPI (avg)</label><input id="perf-cpi" type="number" value="3" step="0.1"
+              oninput="calcPerf()"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
+          <div class="reg-box">
+            <div class="reg-name">Exec Time</div>
+            <div class="reg-val" id="pf-time">30μs</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">MIPS</div>
+            <div class="reg-val" id="pf-mips">33.3</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">Cycles</div>
+            <div class="reg-val" id="pf-cycles">3000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">Period</div>
+            <div class="reg-val" id="pf-period">10ns</div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:180px;">
+          <span class="canvas-label">TIMING DIAGRAM</span>
+          <canvas id="c-timing" width="760" height="180"></canvas>
+        </div>
+        <div class="ctrl-bar" style="margin-top:8px;">
+          <button class="btn green" onclick="timingAnimate()">▶ Animate Clock</button>
+          <button class="btn" onclick="timingStop()">⏹ Stop</button>
+          <button class="btn orange" onclick="amdahlCalc()">Amdahl's Law</button>
+        </div>
+      </div>
+
+      <!-- MODULE 15: ASSEMBLY SANDBOX -->
+      <div class="module" id="m15">
+        <div class="module-header">
+          <div class="module-title">15 — Assembly Instruction Sandbox</div>
+          <div class="module-sub">Real assembly execution: MOV · ADD · SUB · CMP · JMP · AND · OR · XOR · NOT · PUSH ·
+            POP</div>
+          <div class="module-topics">
+            <span class="topic-chip">MOV</span><span class="topic-chip">ADD</span><span
+              class="topic-chip">SUB</span><span class="topic-chip">CMP</span>
+            <span class="topic-chip">JMP</span><span class="topic-chip">PUSH/POP</span><span
+              class="topic-chip">CALL/RET</span>
+          </div>
+        </div>
+        <div class="asm-layout">
+          <div class="asm-editor">
+            <label>ASSEMBLY CODE EDITOR</label>
+            <textarea id="asm-code" placeholder="; Enter assembly code here
+; Supported: MOV, ADD, SUB, MUL, DIV, CMP
+;            JMP, JE, JNE, JG, JL
+;            AND, OR, XOR, NOT
+;            PUSH, POP, NOP, HLT
+; Registers: R0-R7, SP, PC
+; Example:
+MOV R0, 10
+MOV R1, 5
+ADD R0, R1
+MOV R2, R0
+SUB R2, 3
+CMP R0, R2
+JG DONE
+MOV R3, 99
+DONE: HLT
+">MOV R0, 10
+MOV R1, 5
+ADD R0, R1
+MOV R2, R0
+SUB R2, 3
+CMP R0, R2
+JG DONE
+MOV R3, 99
+DONE: HLT</textarea>
+            <div class="ctrl-bar" style="margin-top:8px;margin-bottom:0;">
+              <button class="btn green" onclick="asmRun()">▶ Run All</button>
+              <button class="btn" onclick="asmStep()">⏭ Step</button>
+              <button class="btn orange" onclick="asmReset()">↺ Reset</button>
+              <button class="btn yellow" onclick="asmLoadExample()">Load Example</button>
+            </div>
+          </div>
+          <div>
+            <div class="asm-editor" style="margin-bottom:8px;">
+              <label>EXECUTION LOG</label>
+              <div class="asm-output" id="asm-output">
+                <div class="asm-line" style="color:var(--text-dim);">Ready. Click ▶ Run or ⏭ Step.</div>
+              </div>
+            </div>
+            <div class="asm-editor">
+              <label>REGISTER STATE</label>
+              <div id="asm-reg-display"
+                style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-family:'Share Tech Mono',monospace;font-size:0.72rem;">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="info-card" style="margin-top:12px;">
+          <h3>Stack Visualization</h3>
+          <div id="asm-stack"
+            style="display:flex;gap:4px;font-family:'Share Tech Mono',monospace;font-size:0.7rem;flex-wrap:wrap;"></div>
+        </div>
+      </div>
+
+      <!-- MODULE 16: QUIZ -->
+      <div class="module" id="m16">
+        <div class="module-header">
+          <div class="module-title">16 — Predictive Quiz System</div>
+          <div class="module-sub">Test your CAO knowledge — 50+ questions across all topics</div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:14px;">
+          <div class="quiz-score" id="quiz-score-display">Score: <span id="quiz-score">0</span> / <span
+              id="quiz-total">0</span></div>
+          <div style="margin-left:auto;display:flex;gap:8px;">
+            <select id="quiz-topic"
+              style="background:var(--panel2);border:1px solid var(--border);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:0.75rem;padding:6px;border-radius:4px;outline:none;">
+              <option value="all">All Topics</option>
+              <option value="numsys">Number Systems</option>
+              <option value="cpu">CPU & Registers</option>
+              <option value="memory">Memory</option>
+              <option value="pipeline">Pipelining</option>
+              <option value="io">I/O & Interrupts</option>
+            </select>
+            <button class="btn green" onclick="quizStart()">▶ New Question</button>
+            <button class="btn orange" onclick="quizReset()">↺ Reset Score</button>
+          </div>
+        </div>
+        <div class="quiz-box" id="quiz-box">
+          <div class="quiz-q" id="quiz-q">Click "New Question" to start the quiz!</div>
+          <div class="quiz-opts" id="quiz-opts"></div>
+          <div id="quiz-explain"
+            style="font-size:0.78rem;color:var(--text-dim);padding:8px;background:rgba(0,0,0,0.3);border-radius:4px;display:none;">
+          </div>
+        </div>
+        <div class="progress-bar" style="margin-top:12px;">
+          <div class="progress-fill" id="quiz-prog" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- MODULE 17: MANUAL CLOCK -->
+      <div class="module" id="m17">
+        <div class="module-header">
+          <div class="module-title">17 — Manual Clock Mode</div>
+          <div class="module-sub">Manually trigger clock pulses — observe each state transition step by step</div>
+        </div>
+        <div style="text-align:center;margin-bottom:20px;">
+          <div class="clock-display-large" id="manual-clk-disp">CLK: LOW</div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:0.85rem;color:var(--text-dim);">Total Pulses:
+            <span id="manual-pulse-count" style="color:var(--accent4);">0</span> &nbsp;|&nbsp; Current State: <span
+              id="manual-state" style="color:var(--accent);">IDLE</span></div>
+        </div>
+        <div style="text-align:center;margin-bottom:20px;">
+          <button class="btn green" style="font-size:1.2rem;padding:14px 40px;" onclick="manualClkPulse()">⚡ CLOCK
+            PULSE</button>
+          <button class="btn" style="margin-left:10px;" onclick="manualClkReset()">↺ Reset</button>
+          <button class="btn orange" style="margin-left:10px;" onclick="manualClkAuto()">▶ Auto Mode</button>
+        </div>
+        <div class="timing-row">
+          <div class="timing-label">CLK</div>
+          <div class="timing-wave" id="tw-clk">
+            <div class="wave-fill" id="wf-clk" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="timing-row">
+          <div class="timing-label">PC</div>
+          <div class="timing-wave" id="tw-pc">
+            <div class="wave-fill" id="wf-pc" style="width:0%;background:var(--accent2)"></div>
+          </div>
+        </div>
+        <div class="timing-row">
+          <div class="timing-label">MAR</div>
+          <div class="timing-wave">
+            <div class="wave-fill" id="wf-mar" style="width:0%;background:var(--accent3)"></div>
+          </div>
+        </div>
+        <div class="timing-row">
+          <div class="timing-label">MBR</div>
+          <div class="timing-wave">
+            <div class="wave-fill" id="wf-mbr" style="width:0%;background:var(--accent4)"></div>
+          </div>
+        </div>
+        <div class="timing-row">
+          <div class="timing-label">ALU</div>
+          <div class="timing-wave">
+            <div class="wave-fill" id="wf-alu" style="width:0%;background:var(--accent5)"></div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:200px;margin-top:14px;">
+          <span class="canvas-label">CLOCK WAVEFORM</span>
+          <canvas id="c-clk" width="760" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- MODULE 18: FAULT SIMULATOR -->
+      <div class="module" id="m18">
+        <div class="module-header">
+          <div class="module-title">18 — Hardware Fault Simulator</div>
+          <div class="module-sub">Disable components and observe system failure cascade</div>
+        </div>
+        <div class="fault-grid" id="fault-grid">
+          <div class="fault-item"><span class="fault-name">Data Bus</span>
+            <div class="toggle-switch" id="ft-databus" onclick="toggleFault('databus')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Address Bus</span>
+            <div class="toggle-switch" id="ft-addrbus" onclick="toggleFault('addrbus')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">ALU</span>
+            <div class="toggle-switch" id="ft-alu" onclick="toggleFault('alu')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Cache Memory</span>
+            <div class="toggle-switch" id="ft-cache" onclick="toggleFault('cache')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Control Unit</span>
+            <div class="toggle-switch" id="ft-cu" onclick="toggleFault('cu')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Program Counter</span>
+            <div class="toggle-switch" id="ft-pc" onclick="toggleFault('pc')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Interrupt System</span>
+            <div class="toggle-switch" id="ft-int" onclick="toggleFault('int')"></div>
+          </div>
+          <div class="fault-item"><span class="fault-name">Clock Generator</span>
+            <div class="toggle-switch" id="ft-clk" onclick="toggleFault('clk')"></div>
+          </div>
+        </div>
+        <div class="ctrl-bar" style="margin-top:12px;">
+          <button class="btn green" onclick="faultRunSim()">▶ Run With Faults</button>
+          <button class="btn orange" onclick="faultRestoreAll()">↺ Restore All</button>
+        </div>
+        <div class="canvas-wrap" style="height:200px;margin-top:8px;">
+          <span class="canvas-label">SYSTEM STATE WITH FAULTS</span>
+          <canvas id="c-fault" width="760" height="200"></canvas>
+        </div>
+        <div class="info-card" id="fault-log-card">
+          <h3>Fault Analysis Log</h3>
+          <div id="fault-log"
+            style="font-family:'Share Tech Mono',monospace;font-size:0.72rem;line-height:1.8;color:var(--accent2);">No
+            faults detected. System nominal.</div>
+        </div>
+      </div>
+
+    </div><!-- end main -->
+
+    <!-- RIGHT PANEL -->
+    <div id="right-panel">
+      <div class="rp-section">
+        <div class="rp-title">CPU Registers</div>
+        <div class="reg-grid">
+          <div class="reg-box" id="rp-pc">
+            <div class="reg-name">PC</div>
+            <div class="reg-val" id="rp-pc-v">0000</div>
+          </div>
+          <div class="reg-box" id="rp-ir">
+            <div class="reg-name">IR</div>
+            <div class="reg-val" id="rp-ir-v">----</div>
+          </div>
+          <div class="reg-box" id="rp-mar">
+            <div class="reg-name">MAR</div>
+            <div class="reg-val" id="rp-mar-v">0000</div>
+          </div>
+          <div class="reg-box" id="rp-mbr">
+            <div class="reg-name">MBR</div>
+            <div class="reg-val" id="rp-mbr-v">0000</div>
+          </div>
+          <div class="reg-box" id="rp-ac">
+            <div class="reg-name">AC</div>
+            <div class="reg-val" id="rp-ac-v">0000</div>
+          </div>
+          <div class="reg-box" id="rp-sp">
+            <div class="reg-name">SP</div>
+            <div class="reg-val" id="rp-sp-v">00FF</div>
+          </div>
+        </div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">ALU Flags</div>
+        <div class="reg-grid">
+          <div class="reg-box" id="rp-cf">
+            <div class="reg-name">Carry</div>
+            <div class="reg-val" id="rp-cf-v">0</div>
+          </div>
+          <div class="reg-box" id="rp-zf">
+            <div class="reg-name">Zero</div>
+            <div class="reg-val" id="rp-zf-v">0</div>
+          </div>
+          <div class="reg-box" id="rp-sf">
+            <div class="reg-name">Sign</div>
+            <div class="reg-val" id="rp-sf-v">0</div>
+          </div>
+          <div class="reg-box" id="rp-of">
+            <div class="reg-name">Overflow</div>
+            <div class="reg-val" id="rp-of-v">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">General Registers</div>
+        <div class="reg-grid">
+          <div class="reg-box">
+            <div class="reg-name">R0</div>
+            <div class="reg-val" id="rp-r0">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R1</div>
+            <div class="reg-val" id="rp-r1">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R2</div>
+            <div class="reg-val" id="rp-r2">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R3</div>
+            <div class="reg-val" id="rp-r3">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R4</div>
+            <div class="reg-val" id="rp-r4">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R5</div>
+            <div class="reg-val" id="rp-r5">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R6</div>
+            <div class="reg-val" id="rp-r6">0000</div>
+          </div>
+          <div class="reg-box">
+            <div class="reg-name">R7</div>
+            <div class="reg-val" id="rp-r7">0000</div>
+          </div>
+        </div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">System Status</div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:0.68rem;line-height:2;color:var(--text-dim);">
+          <div>Mode: <span id="rp-mode" style="color:var(--accent2)">NORMAL</span></div>
+          <div>Module: <span id="rp-module" style="color:var(--accent)">01</span></div>
+          <div>Cycle: <span id="rp-cycle" style="color:var(--accent4)">0</span></div>
+          <div>Faults: <span id="rp-faults" style="color:var(--danger)">NONE</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NARRATION -->
+    <div id="narration">
+      <span class="narration-icon">▶</span>
+      <span id="narration-text">Welcome to CAO-Visualizer Pro. Select any module from the left panel to begin.</span>
+    </div>
+
+  </div><!-- end app -->
+  <script>
+    // ═══════════════════════════════════════════════════════════════
+    // CAO-VISUALIZER PRO — COMPLETE JAVASCRIPT ENGINE
+    // ═══════════════════════════════════════════════════════════════
+
+    // ─── GLOBAL STATE ───
+    const STATE = {
+      PC: 0, IR: '----', MAR: 0, MBR: 0, AC: 0, SP: 255,
+      R: [0, 0, 0, 0, 0, 0, 0, 0],
+      flags: { C: 0, Z: 0, S: 0, V: 0 },
+      cycle: 0,
+      faults: { databus: false, addrbus: false, alu: false, cache: false, cu: false, pc: false, int: false, clk: false },
+      activeModule: 'm1'
+    };
+
+    const memory = new Array(256).fill(0);
+    // Pre-load demo data
+    [0x01, 0x00, 0x10, 0x05, 0x00, 0x00, 0x0F, 0x08, 0x10, 0x1C, 0x04, 0x80].forEach((v, i) => memory[i] = v);
+
+    // ─── MODULE NAVIGATION ───
+    function showModule(id) {
+      document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      const idx = parseInt(id.replace('m', ''));
+      document.querySelectorAll('.nav-item')[idx - 1].classList.add('active');
+      STATE.activeModule = id;
+      document.getElementById('rp-module').textContent = String(idx).padStart(2, '0');
+      narrate(`Module ${idx} loaded. Ready for simulation.`);
+      // Init canvas for active module
+      const inits = {
+        m2: () => drawGate('AND'), m3: () => drawRegOrg(), m4: () => drawFDE(), m5: () => drawALU(),
+        m6: () => drawBus(), m7: () => initMemGrid(), m8: () => initCacheTable(), m9: () => drawPipe(),
+        m10: () => drawIO(), m11: () => drawArb(), m12: () => drawCU(), m13: () => drawAddr('immediate'),
+        m14: () => { drawTiming(); calcPerf(); }, m15: () => asmReset(), m17: () => drawClkWave(), m18: () => drawFault()
+      };
+      if (inits[id]) inits[id]();
+    }
+
+    function narrate(msg) {
+      document.getElementById('narration-text').textContent = msg;
+    }
+
+    function updateGlobalRegs() {
+      ['pc', 'ir', 'mar', 'mbr', 'ac', 'sp'].forEach(r => {
+        const el = document.getElementById(`rp-${r}-v`);
+        if (el) el.textContent = r === 'ir' ? STATE.IR : String(STATE[r.toUpperCase()] || STATE[r.toUpperCase().replace('-', '')] || 0).padStart(4, '0').toUpperCase();
+      });
+      STATE.R.forEach((v, i) => {
+        const el = document.getElementById(`rp-r${i}`);
+        if (el) el.textContent = String(v).padStart(4, '0');
+      });
+      ['C', 'Z', 'S', 'V'].forEach(f => {
+        const map = { C: 'cf', Z: 'zf', S: 'sf', V: 'of' };
+        const el = document.getElementById(`rp-${map[f]}-v`);
+        if (el) { el.textContent = STATE.flags[f]; el.parentElement.classList.toggle('highlight', STATE.flags[f] === 1); }
+      });
+      document.getElementById('global-cycle').textContent = STATE.cycle;
+      document.getElementById('rp-cycle').textContent = STATE.cycle;
+      document.getElementById('rp-ir-v').textContent = STATE.IR;
+    }
+
+    // ─── MODULE 1: NUMBER SYSTEMS ───
+    function liveConvert() {
+      const dec = parseInt(document.getElementById('dec-in').value) || 0;
+      document.getElementById('bin-in').value = Math.abs(dec).toString(2).padStart(8, '0');
+      document.getElementById('oct-in').value = '0' + Math.abs(dec).toString(8);
+      document.getElementById('hex-in').value = Math.abs(dec).toString(16).toUpperCase().padStart(2, '0');
+      const twos = dec < 0 ? (((Math.abs(dec) ^ 0xFF) + 1) & 0xFF).toString(2).padStart(8, '0') : (dec & 0xFF).toString(2).padStart(8, '0');
+      document.getElementById('twos-out').value = twos;
+      document.getElementById('signed-out').value = dec >= 0 ? `+${dec}` : `${dec}`;
+      drawNumConv(dec);
+      updateFloat(dec);
+    }
+
+    function liveConvertFrom(base) {
+      let dec = 0;
+      if (base === 'bin') { const v = document.getElementById('bin-in').value; dec = parseInt(v, 2) || 0; }
+      if (base === 'oct') { const v = document.getElementById('oct-in').value; dec = parseInt(v, 8) || 0; }
+      if (base === 'hex') { const v = document.getElementById('hex-in').value; dec = parseInt(v, 16) || 0; }
+      document.getElementById('dec-in').value = dec;
+      liveConvert();
+    }
+
+    function convertNumber() { liveConvert(); narrate('All base conversions complete. See animated steps above.'); }
+
+    function drawNumConv(dec) {
+      const c = document.getElementById('c-numconv'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      const abs = Math.abs(dec); const bin = abs.toString(2).padStart(8, '0');
+      ctx.fillStyle = 'rgba(0,212,255,0.05)'; ctx.fillRect(0, 0, c.width, c.height);
+      // Draw division steps
+      ctx.font = '13px Share Tech Mono'; ctx.textBaseline = 'middle';
+      let n = abs, steps = [], y = 20;
+      if (n === 0) steps.push({ q: 0, r: 0 });
+      while (n > 0) { steps.push({ q: Math.floor(n / 2), r: n % 2 }); n = Math.floor(n / 2); }
+      ctx.fillStyle = 'rgba(0,212,255,0.6)'; ctx.fillText('Decimal → Binary Division Steps:', 10, y); y += 22;
+      steps.slice(0, 7).forEach((s, i) => {
+        const x = 30 + i * 90;
+        ctx.fillStyle = `rgba(0,212,255,${0.4 + i * 0.05})`;
+        ctx.fillText(`÷2=${s.q}`, x, y);
+        ctx.fillStyle = s.r === 1 ? 'rgba(255,215,0,0.9)' : 'rgba(0,255,136,0.9)';
+        ctx.fillText(`R:${s.r}`, x, y + 18);
+      });
+      y += 48;
+      // Draw binary visualization
+      const bw = 40, bx = 20;
+      bin.split('').forEach((bit, i) => {
+        const bv = bit === '1';
+        ctx.fillStyle = bv ? 'rgba(0,212,255,0.25)' : 'rgba(0,0,0,0.3)';
+        ctx.strokeStyle = bv ? 'rgba(0,212,255,0.8)' : 'rgba(26,58,92,0.8)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(bx + i * bw, y, bw - 3, 28, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = bv ? '#00d4ff' : '#5a8ab0';
+        ctx.font = 'bold 14px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(bit, bx + i * bw + bw / 2 - 1.5, y + 14);
+        ctx.fillStyle = 'rgba(100,150,200,0.6)'; ctx.font = '9px Share Tech Mono';
+        ctx.fillText(`2^${7 - i}`, bx + i * bw + bw / 2 - 1.5, y + 36);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    function updateFloat(dec) {
+      const buf = new ArrayBuffer(4); new Float32Array(buf)[0] = dec;
+      const bits = new Uint32Array(buf)[0].toString(2).padStart(32, '0');
+      document.getElementById('float-sign').textContent = bits[0];
+      document.getElementById('float-exp').textContent = bits.slice(1, 9);
+      document.getElementById('float-mant').textContent = bits.slice(9);
+      const exp = parseInt(bits.slice(1, 9), 2) - 127;
+      document.getElementById('float-explain').textContent =
+        `${dec} → Sign:${bits[0]} Exp:${bits.slice(1, 9)} (${exp}+127=${exp + 127}) Mantissa:${bits.slice(9, 16)}...`;
+    }
+
+    function showTwosComplement() {
+      const dec = parseInt(document.getElementById('dec-in').value) || 0;
+      const neg = -dec; liveConvert();
+      narrate(`Two's complement: Invert all bits of ${dec}, then add 1 → ${(-dec & 0xFF).toString(2).padStart(8, '0')}`);
+    }
+
+    function animateConversion() {
+      let n = parseInt(document.getElementById('dec-in').value) || 42;
+      let step = 0, orig = n;
+      const steps = []; while (n > 0) { steps.push(n); n = Math.floor(n / 2); }
+      const iv = setInterval(() => {
+        if (step >= steps.length) { clearInterval(iv); return; }
+        document.getElementById('dec-in').value = steps[step]; liveConvert(); step++;
+      }, 300);
+    }
+
+    function showFloatViz() { updateFloat(parseFloat(document.getElementById('dec-in').value) || 42); narrate('IEEE 754 float decomposition shown below.'); }
+
+    // ─── MODULE 2: LOGIC GATES ───
+    let gateState = { sel: 'AND', A: 0, B: 0 };
+
+    function selectGate(g) {
+      gateState.sel = g;
+      document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('selected'));
+      event.target.classList.add('selected');
+      document.getElementById('gate-canvas-label').textContent = `GATE: ${g}`;
+      document.getElementById('input-b-wrap').style.display = g === 'NOT' ? 'none' : 'flex';
+      drawGate(g); narrate(`${g} gate selected. Set inputs and click Evaluate.`);
+    }
+
+    function toggleInput(inp) {
+      if (inp === 'A') { gateState.A = gateState.A ^ 1; document.getElementById('in-a-btn').textContent = gateState.A; }
+      else { gateState.B = gateState.B ^ 1; document.getElementById('in-b-btn').textContent = gateState.B; }
+      drawGate(gateState.sel);
+    }
+
+    function gateCalc(g, a, b) {
+      switch (g) {
+        case 'AND': return a & b; case 'OR': return a | b; case 'NOT': return a ^ 1;
+        case 'NAND': return (a & b) ^ 1; case 'NOR': return (a | b) ^ 1; case 'XOR': return a ^ b;
+        case 'XNOR': return (a ^ b) ^ 1; case 'HALF_ADDER': return { sum: a ^ b, carry: a & b }; default: return 0;
+      }
+    }
+
+    function evaluateGate() {
+      const r = gateCalc(gateState.sel, gateState.A, gateState.B);
+      const out = typeof r === 'object' ? `SUM:${r.sum} CARRY:${r.carry}` : r;
+      narrate(`${gateState.sel}(A=${gateState.A}, B=${gateState.B}) = ${out}`);
+      drawGate(gateState.sel, true);
+    }
+
+    function drawGate(g, showResult = false) {
+      const c = document.getElementById('c-gate'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.03)'; ctx.fillRect(0, 0, c.width, c.height);
+      const a = gateState.A, b = gateState.B;
+      const out = typeof gateCalc(g, a, b) === 'object' ? gateCalc(g, a, b).sum : gateCalc(g, a, b);
+      // Draw gate symbol
+      const cx = 380, cy = 100, gw = 80, gh = 60;
+      ctx.strokeStyle = 'rgba(0,212,255,0.7)'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(0,30,50,0.8)';
+      if (g === 'AND' || g === 'NAND') {
+        ctx.beginPath(); ctx.moveTo(cx - gw / 2, cy - gh / 2); ctx.lineTo(cx, cy - gh / 2);
+        ctx.arc(cx, cy, gh / 2, Math.PI * 1.5, Math.PI * 0.5); ctx.lineTo(cx - gw / 2, cy + gh / 2); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        if (g === 'NAND') { ctx.beginPath(); ctx.arc(cx + gh / 2 + 6, cy, 6, 0, Math.PI * 2); ctx.stroke(); }
+      } else if (g === 'OR' || g === 'NOR') {
+        ctx.beginPath(); ctx.moveTo(cx - gw / 2, cy - gh / 2); ctx.quadraticCurveTo(cx - gw / 4, cy - gh / 2, cx + gh / 2, cy);
+        ctx.quadraticCurveTo(cx - gw / 4, cy + gh / 2, cx - gw / 2, cy + gh / 2); ctx.quadraticCurveTo(cx - gw / 4, cy, cx - gw / 2, cy - gh / 2);
+        ctx.fill(); ctx.stroke();
+        if (g === 'NOR') { ctx.beginPath(); ctx.arc(cx + gh / 2 + 6, cy, 6, 0, Math.PI * 2); ctx.stroke(); }
+      } else if (g === 'XOR' || g === 'XNOR') {
+        ctx.beginPath(); ctx.moveTo(cx - gw / 2 + 6, cy - gh / 2); ctx.quadraticCurveTo(cx - gw / 4 + 6, cy - gh / 2, cx + gh / 2, cy);
+        ctx.quadraticCurveTo(cx - gw / 4 + 6, cy + gh / 2, cx - gw / 2 + 6, cy + gh / 2); ctx.quadraticCurveTo(cx - gw / 4 + 6, cy, cx - gw / 2 + 6, cy - gh / 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - gw / 2, cy - gh / 2); ctx.quadraticCurveTo(cx - gw / 4, cy, cx - gw / 2, cy + gh / 2); ctx.stroke();
+        if (g === 'XNOR') { ctx.beginPath(); ctx.arc(cx + gh / 2 + 6, cy, 6, 0, Math.PI * 2); ctx.stroke(); }
+      } else if (g === 'NOT') {
+        ctx.beginPath(); ctx.moveTo(cx - gw / 2, cy - gh / 2); ctx.lineTo(cx + gw / 2 - 10, cy); ctx.lineTo(cx - gw / 2, cy + gh / 2); ctx.closePath();
+        ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(cx + gw / 2 - 4, cy, 6, 0, Math.PI * 2); ctx.stroke();
+      } else if (g === 'HALF_ADDER') {
+        ctx.fillStyle = 'rgba(0,30,50,0.8)'; ctx.strokeStyle = 'rgba(255,215,0,0.7)';
+        ctx.beginPath(); ctx.roundRect(cx - 50, cy - 40, 100, 80, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,215,0,0.8)'; ctx.font = 'bold 14px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText('HALF', cx, cy - 5); ctx.fillText('ADDER', cx, cy + 15);
+      }
+      // Draw wires and labels
+      ctx.font = '14px Share Tech Mono'; ctx.textAlign = 'right';
+      const aColor = a ? 'rgba(0,255,136,0.9)' : 'rgba(100,150,200,0.5)';
+      const bColor = b ? 'rgba(0,255,136,0.9)' : 'rgba(100,150,200,0.5)';
+      const outColor = out ? 'rgba(0,212,255,1)' : 'rgba(255,68,68,0.8)';
+      if (g !== 'NOT' && g !== 'HALF_ADDER') {
+        ctx.strokeStyle = aColor; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - gw / 2 - 80, cy - 20); ctx.lineTo(cx - gw / 2, cy - 20); ctx.stroke();
+        ctx.strokeStyle = bColor; ctx.beginPath(); ctx.moveTo(cx - gw / 2 - 80, cy + 20); ctx.lineTo(cx - gw / 2, cy + 20); ctx.stroke();
+        ctx.fillStyle = aColor; ctx.fillText(`A = ${a}`, cx - gw / 2 - 84, cy - 20);
+        ctx.fillStyle = bColor; ctx.fillText(`B = ${b}`, cx - gw / 2 - 84, cy + 20);
+      } else if (g === 'NOT') {
+        ctx.strokeStyle = aColor; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - gw / 2 - 80, cy); ctx.lineTo(cx - gw / 2, cy); ctx.stroke();
+        ctx.fillStyle = aColor; ctx.fillText(`A = ${a}`, cx - gw / 2 - 84, cy);
+      }
+      ctx.strokeStyle = outColor; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(g === 'NAND' || g === 'NOR' || g === 'XNOR' ? cx + gh / 2 + 12 : cx + gh / 2, cy); ctx.lineTo(cx + 160, cy); ctx.stroke();
+      ctx.fillStyle = outColor; ctx.textAlign = 'left'; ctx.font = 'bold 16px Share Tech Mono';
+      ctx.fillText(`OUT = ${out}`, cx + 165, cy);
+      // Gate name label
+      ctx.fillStyle = 'rgba(0,212,255,0.5)'; ctx.font = '12px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText(g, cx, cy + (g === 'HALF_ADDER' ? 55 : gh / 2 + 20));
+      ctx.textAlign = 'left';
+    }
+
+    function showTruthTable() {
+      const g = gateState.sel;
+      const card = document.getElementById('truth-table-card'); card.style.display = 'block';
+      document.getElementById('tt-title').textContent = `${g} Gate — Truth Table`;
+      const tbl = document.getElementById('truth-table');
+      const isNot = g === 'NOT', isHA = g === 'HALF_ADDER';
+      let html = isNot ? '<tr><th>A</th><th>OUT</th></tr>' :
+        isHA ? '<tr><th>A</th><th>B</th><th>SUM</th><th>CARRY</th></tr>' :
+          '<tr><th>A</th><th>B</th><th>OUT</th></tr>';
+      const combos = isNot ? [[0], [1]] : [[0, 0], [0, 1], [1, 0], [1, 1]];
+      combos.forEach(([a, b]) => {
+        const r = gateCalc(g, a, b ?? 0);
+        if (isHA) { html += `<tr><td>${a}</td><td>${b}</td><td style="color:var(--accent2)">${r.sum}</td><td style="color:var(--accent4)">${r.carry}</td></tr>`; }
+        else if (isNot) { html += `<tr><td>${a}</td><td style="color:${r ? 'var(--accent2)' : 'var(--danger)'}">${r}</td></tr>`; }
+        else { html += `<tr><td>${a}</td><td>${b}</td><td style="color:${r ? 'var(--accent2)' : 'var(--danger)'}">${r}</td></tr>`; }
+      });
+      tbl.innerHTML = html;
+    }
+
+    function animateGate() {
+      let step = 0; const combos = [[0, 0], [0, 1], [1, 0], [1, 1]];
+      const iv = setInterval(() => {
+        if (step >= combos.length) { clearInterval(iv); return; }
+        gateState.A = combos[step][0]; gateState.B = combos[step][1];
+        document.getElementById('in-a-btn').textContent = gateState.A;
+        document.getElementById('in-b-btn').textContent = gateState.B;
+        drawGate(gateState.sel, true); step++;
+      }, 700);
+    }
+
+    function evalBoolExpr() {
+      const expr = document.getElementById('bool-expr').value;
+      const res = document.getElementById('bool-result');
+      try {
+        let e = expr.toUpperCase().replace(/\bAND\b/g, '&').replace(/\bOR\b/g, '|')
+          .replace(/\bNOT\s+(\w)/g, '(!$1)').replace(/\bA\b/g, gateState.A).replace(/\bB\b/g, gateState.B);
+        const v = eval(e);
+        res.innerHTML = `Result: <span style="color:${v ? 'var(--accent2)' : 'var(--danger)'}">${v ? 1 : 0}</span>`;
+      } catch (e) { res.innerHTML = `<span style="color:var(--danger)">Parse error — use: A AND B OR NOT C</span>`; }
+    }
+
+    // ─── MODULE 3: REGISTERS ───
+    let regFlowStep = 0, regFlowIv = null;
+    const regFlow = [
+      { from: 'PC', to: 'MAR', msg: 'PC → MAR: Address copied to Memory Address Register', reg: 'mar', val: 0 },
+      { from: 'MAR', to: 'MBR', msg: 'MAR → Memory → MBR: Instruction fetched', reg: 'mbr', val: 0x0105 },
+      { from: 'MBR', to: 'IR', msg: 'MBR → IR: Instruction loaded into Instruction Register', reg: 'ir', val: 'LOAD' },
+      { from: 'IR', to: 'MAR', msg: 'IR decoded: operand address → MAR', reg: 'mar', val: 2 },
+      { from: 'MAR', to: 'MBR', msg: 'Memory[2] → MBR: Operand fetched', reg: 'mbr', val: 42 },
+      { from: 'MBR', to: 'AC', msg: 'MBR → AC: Operand loaded into Accumulator', reg: 'ac', val: 42 },
+    ];
+    function animateRegisterFlow() {
+      regFlowStep = 0; if (regFlowIv) clearInterval(regFlowIv);
+      regFlowIv = setInterval(() => {
+        if (regFlowStep >= regFlow.length) { clearInterval(regFlowIv); narrate('Register data flow complete.'); return; }
+        const s = regFlow[regFlowStep];
+        highlightReg(s.reg);
+        if (s.reg === 'ir') STATE.IR = s.val; else STATE[s.reg.toUpperCase()] = s.val;
+        updateGlobalRegs(); updateRegDisplays();
+        narrate(s.msg);
+        drawRegOrg(s.from, s.to);
+        regFlowStep++; STATE.cycle++;
+      }, 800);
+    }
+    function stepRegister() { if (regFlowStep < regFlow.length) { animateRegisterFlow(); } clearInterval(regFlowIv); }
+    function resetRegisters() { STATE.PC = 0; STATE.IR = '----'; STATE.MAR = 0; STATE.MBR = 0; STATE.AC = 0; STATE.R = [0, 0, 0, 0, 0, 0, 0, 0]; updateGlobalRegs(); updateRegDisplays(); drawRegOrg(); }
+    function loadRegisterDemo() { STATE.R[0] = 10; STATE.R[1] = 20; STATE.R[2] = 30; STATE.AC = 42; updateGlobalRegs(); updateRegDisplays(); }
+    function highlightReg(r) { const el = document.getElementById(`rb-${r}`); if (el) { el.classList.add('highlight'); setTimeout(() => el.classList.remove('highlight'), 600); } }
+    function updateRegDisplays() {
+      ['pc', 'ir', 'mar', 'mbr', 'ac'].forEach(r => {
+        const el = document.getElementById(`rv-${r}`);
+        if (el) el.textContent = r === 'ir' ? STATE.IR : String(STATE[r.toUpperCase()] || 0).padStart(4, '0');
+      });
+      [0, 1, 2, 3].forEach(i => { const el = document.getElementById(`rv-r${i + 1}`); if (el) el.textContent = String(STATE.R[i]).padStart(4, '0'); });
+    }
+    function drawRegOrg(from, to) {
+      const c = document.getElementById('c-reg'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const regs = [{ name: 'PC', x: 30, y: 110, w: 90, h: 36, val: STATE.PC },
+      { name: 'IR', x: 30, y: 160, w: 90, h: 36, val: STATE.IR },
+      { name: 'MAR', x: 30, y: 40, w: 90, h: 36, val: STATE.MAR },
+      { name: 'MBR', x: 30, y: 210, w: 90, h: 36, val: STATE.MBR },
+      { name: 'AC', x: 200, y: 40, w: 90, h: 36, val: STATE.AC },
+      { name: 'ALU', x: 330, y: 100, w: 100, h: 60, val: '' },
+      { name: 'MEM', x: 550, y: 100, w: 100, h: 60, val: '[RAM]' },
+      ];
+      regs.forEach(r => {
+        const active = (from === r.name || to === r.name);
+        ctx.fillStyle = active ? 'rgba(0,212,255,0.15)' : 'rgba(13,30,46,0.8)';
+        ctx.strokeStyle = active ? 'rgba(0,212,255,0.9)' : 'rgba(26,58,92,0.6)';
+        ctx.lineWidth = active ? 2 : 1;
+        ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = active ? '#00d4ff' : 'rgba(0,212,255,0.6)'; ctx.font = 'bold 11px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(r.name, r.x + r.w / 2, r.y + 14);
+        ctx.fillStyle = active ? 'rgba(0,255,136,0.9)' : 'rgba(90,138,176,0.7)'; ctx.font = '11px Share Tech Mono';
+        ctx.fillText(String(r.val).substring(0, 8), r.x + r.w / 2, r.y + 28);
+      });
+      // Draw buses
+      ctx.strokeStyle = 'rgba(0,212,255,0.25)'; ctx.lineWidth = 6; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(160, 20); ctx.lineTo(160, 280); ctx.stroke();// Data bus vertical
+      ctx.beginPath(); ctx.moveTo(160, 160); ctx.lineTo(540, 160); ctx.stroke();// Horizontal bus
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(0,212,255,0.4)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText('DATA BUS', 160, 275); ctx.fillText('CONTROL BUS', 350, 20);
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 4: FETCH-DECODE-EXECUTE ───
+    let fdeState = { phase: 'IDLE', step: 0, micro: 0, playing: false, microMode: false, iv: null };
+    const fdeProgram = [
+      { addr: '0000', instr: 'LOAD 0010', op: '0001', operand: '0010', action: 'AC ← M[0010]' },
+      { addr: '0001', instr: 'ADD 0011', op: '0101', operand: '0011', action: 'AC ← AC + M[0011]' },
+      { addr: '0002', instr: 'STORE 0100', op: '0010', operand: '0100', action: 'M[0100] ← AC' },
+    ];
+    const fdePhases = ['FETCH', 'DECODE', 'EXECUTE'];
+    const fdeMicroOps = [
+      ['MAR ← PC', 'MBR ← M[MAR]', 'IR ← MBR[OP]', 'PC ← PC+1'],
+      ['Decode IR opcode', 'Identify operand address', 'Generate control signals'],
+      ['MAR ← IR[addr]', 'MBR ← M[MAR]', 'AC ← AC op MBR', 'Update flags'],
+    ];
+    let fdeProgStep = 0, fdeMicroStep = 0, fdePhaseIdx = 0;
+    function fdePlay() {
+      fdeState.playing = true;
+      document.getElementById('fde-play-btn').textContent = '⏸ Playing...';
+      if (fdeState.iv) clearInterval(fdeState.iv);
+      const speed = parseInt(document.getElementById('fde-speed').value);
+      fdeState.iv = setInterval(() => { if (fdeState.playing) fdeStep(); }, speed);
+    }
+    function fdePause() { fdeState.playing = false; clearInterval(fdeState.iv); document.getElementById('fde-play-btn').textContent = '▶ Play Cycle'; }
+    function fdeStep() {
+      const prog = fdeProgram[fdeProgStep % fdeProgram.length];
+      document.getElementById('fde-phase').textContent = fdePhases[fdePhaseIdx];
+      const micros = fdeMicroOps[fdePhaseIdx];
+      const micro = micros[fdeMicroStep % micros.length];
+      document.getElementById('fde-micro').textContent = micro;
+      // Update registers based on phase/micro
+      if (fdePhaseIdx === 0) {
+        if (fdeMicroStep === 0) { STATE.MAR = parseInt(prog.addr, 16) || fdeProgStep; highlightReg('mar'); }
+        if (fdeMicroStep === 1) { STATE.MBR = parseInt(prog.op, 2) || 0; highlightReg('mbr'); }
+        if (fdeMicroStep === 2) { STATE.IR = prog.instr; highlightReg('ir'); }
+        if (fdeMicroStep === 3) { STATE.PC++; highlightReg('pc'); }
+      } else if (fdePhaseIdx === 2) {
+        if (fdeMicroStep === 0) { STATE.MAR = parseInt(prog.operand) || 2; }
+        if (fdeMicroStep === 1) { STATE.MBR = memory[STATE.MAR] || 42; }
+        if (fdeMicroStep === 2) {
+          if (prog.op === '0001') STATE.AC = STATE.MBR;
+          if (prog.op === '0101') { STATE.AC += STATE.MBR; STATE.flags.C = STATE.AC > 255 ? 1 : 0; STATE.AC &= 255; }
+          if (prog.op === '0010') memory[parseInt(prog.operand)] = STATE.AC;
+        }
+      }
+      updateGlobalRegs(); highlightFDERow(fdeProgStep);
+      drawFDE(fdePhases[fdePhaseIdx], fdeMicroStep);
+      narrate(`[${fdePhases[fdePhaseIdx]}] ${micro} — Instruction: ${prog.instr}`);
+      STATE.cycle++;
+      fdeMicroStep++;
+      if (fdeMicroStep >= micros.length) {
+        fdeMicroStep = 0; fdePhaseIdx = (fdePhaseIdx + 1) % 3;
+        if (fdePhaseIdx === 0) fdeProgStep = (fdeProgStep + 1) % fdeProgram.length;
+      }
+    }
+    function fdeReset() { fdePause(); fdeProgStep = 0; fdeMicroStep = 0; fdePhaseIdx = 0; STATE.PC = 0; STATE.IR = '----'; STATE.AC = 0; updateGlobalRegs(); drawFDE(); }
+    function fdeMicroMode() { fdeState.microMode = !fdeState.microMode; narrate(fdeState.microMode ? 'Micro-step mode ON — each click advances one micro-operation.' : 'Micro-step mode OFF.'); }
+    function highlightFDERow(i) {
+      document.querySelectorAll('#instr-mem-table tr').forEach((r, idx) => r.classList.toggle('highlight-row', idx === i + 1));
+    }
+    function drawFDE(phase, microStep) {
+      const c = document.getElementById('c-fde'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const comps = [
+        { name: 'MEMORY', x: 20, y: 80, w: 110, h: 140, color: 'rgba(0,212,255,0.3)' },
+        { name: 'MAR', x: 175, y: 80, w: 90, h: 40, color: 'rgba(0,212,255,0.25)' },
+        { name: 'MBR', x: 175, y: 140, w: 90, h: 40, color: 'rgba(0,212,255,0.25)' },
+        { name: 'IR', x: 175, y: 200, w: 90, h: 40, color: 'rgba(255,107,53,0.25)' },
+        { name: 'PC', x: 175, y: 20, w: 90, h: 40, color: 'rgba(0,255,136,0.25)' },
+        { name: 'DECODER', x: 310, y: 100, w: 110, h: 60, color: 'rgba(255,215,0,0.2)' },
+        { name: 'ALU', x: 310, y: 190, w: 110, h: 60, color: 'rgba(191,95,255,0.2)' },
+        { name: 'AC', x: 470, y: 195, w: 90, h: 40, color: 'rgba(0,255,136,0.25)' },
+        { name: 'CU', x: 470, y: 80, w: 110, h: 60, color: 'rgba(255,107,53,0.2)' },
+      ];
+      const phaseColors = { 'FETCH': 'rgba(0,212,255,0.4)', 'DECODE': 'rgba(255,215,0,0.4)', 'EXECUTE': 'rgba(0,255,136,0.4)', 'IDLE': 'rgba(26,58,92,0.4)' };
+      const activeColor = phaseColors[phase || 'IDLE'];
+      comps.forEach(comp => {
+        const isActive = (phase === 'FETCH' && ['MAR', 'MBR', 'IR', 'PC', 'MEMORY'].includes(comp.name)) ||
+          (phase === 'DECODE' && ['DECODER', 'IR', 'CU'].includes(comp.name)) ||
+          (phase === 'EXECUTE' && ['ALU', 'AC', 'MBR', 'MAR'].includes(comp.name));
+        ctx.fillStyle = isActive ? activeColor : 'rgba(13,30,46,0.7)';
+        ctx.strokeStyle = isActive ? activeColor.replace('0.4', '0.9') : 'rgba(26,58,92,0.6)';
+        ctx.lineWidth = isActive ? 2 : 1;
+        ctx.beginPath(); ctx.roundRect(comp.x, comp.y, comp.w, comp.h, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isActive ? '#fff' : 'rgba(0,212,255,0.6)';
+        ctx.font = `bold ${comp.name.length > 5 ? 10 : 12}px Share Tech Mono`; ctx.textAlign = 'center';
+        ctx.fillText(comp.name, comp.x + comp.w / 2, comp.y + comp.h / 2 + 4);
+      });
+      // Data flow arrows
+      if (phase === 'FETCH') {
+        drawArrow(ctx, 130, 150, 175, 100, 'rgba(0,212,255,0.8)');
+        drawArrow(ctx, 130, 150, 175, 160, 'rgba(0,212,255,0.8)');
+        drawArrow(ctx, 265, 160, 175, 215, 'rgba(255,107,53,0.8)', true);
+      } else if (phase === 'DECODE') {
+        drawArrow(ctx, 265, 215, 310, 130, 'rgba(255,215,0,0.8)');
+        drawArrow(ctx, 420, 130, 470, 110, 'rgba(255,107,53,0.8)');
+      } else if (phase === 'EXECUTE') {
+        drawArrow(ctx, 420, 215, 470, 215, 'rgba(0,255,136,0.8)');
+        drawArrow(ctx, 265, 160, 310, 220, 'rgba(191,95,255,0.8)');
+      }
+      // Phase label
+      if (phase) {
+        ctx.fillStyle = activeColor.replace('0.4', '0.2');
+        ctx.beginPath(); ctx.roundRect(600, 20, 150, 40, 5); ctx.fill();
+        ctx.fillStyle = activeColor.replace('0.4', '1'); ctx.font = 'bold 14px Orbitron'; ctx.textAlign = 'center';
+        ctx.fillText(phase || 'IDLE', 675, 46);
+      }
+      ctx.textAlign = 'left';
+    }
+    function drawArrow(ctx, x1, y1, x2, y2, color, rev = false) {
+      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.fillStyle = color;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      const angle = Math.atan2(y2 - y1, x2 - x1); const ax = rev ? x1 : x2; const ay = rev ? y1 : y2;
+      ctx.beginPath(); ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - 10 * Math.cos(angle - 0.4), ay - 10 * Math.sin(angle - 0.4));
+      ctx.lineTo(ax - 10 * Math.cos(angle + 0.4), ay - 10 * Math.sin(angle + 0.4));
+      ctx.closePath(); ctx.fill();
+    }
+
+    // ─── MODULE 5: ALU ───
+    function aluExecute() {
+      const a = parseInt(document.getElementById('alu-a').value) || 0;
+      const b = parseInt(document.getElementById('alu-b').value) || 0;
+      const op = document.getElementById('alu-op').value;
+      let result = 0, carry = 0, overflow = 0;
+      switch (op) {
+        case 'ADD': result = a + b; carry = result > 127 ? 1 : 0; overflow = (a > 0 && b > 0 && result < 0) || (a < 0 && b < 0 && result > 0) ? 1 : 0; break;
+        case 'SUB': result = a - b; carry = a < b ? 1 : 0; break;
+        case 'MUL': result = a * b; break; case 'AND': result = a & b; break; case 'OR': result = a | b; break;
+        case 'XOR': result = a ^ b; break; case 'NOT': result = (~a) & 0xFF; break;
+        case 'SHL': result = (a << 1) & 0xFF; carry = (a & 0x80) ? 1 : 0; break;
+        case 'SHR': result = (a >> 1) & 0xFF; carry = a & 1; break;
+        case 'CMP': result = a - b; break;
+        default: result = 0;
+      }
+      const zero = result === 0 ? 1 : 0; const sign = result < 0 ? 1 : 0;
+      STATE.flags = { C: carry, Z: zero, S: sign, V: overflow };
+      STATE.AC = result; STATE.cycle++;
+      updateGlobalRegs();
+      ['carry', 'zero', 'sign', 'ov'].forEach((f, i) => {
+        const vals = [carry, zero, sign, overflow];
+        const el = document.getElementById(`fv-${f}`); const pEl = el.parentElement;
+        el.textContent = vals[i]; pEl.classList.toggle('highlight', vals[i] === 1);
+      });
+      document.getElementById('alu-result-text').innerHTML =
+        `Operation: <span style="color:var(--accent)">${a} ${op} ${b}</span><br>
+     Binary: <span style="color:var(--accent2)">${a.toString(2).padStart(8, '0')} ${op} ${b.toString(2).padStart(8, '0')}</span><br>
+     Result: <span style="color:var(--accent4);font-size:1.1rem;">${result}</span> (0x${(result & 0xFF).toString(16).toUpperCase().padStart(2, '0')})<br>
+     Binary Result: <span style="color:var(--accent2)">${(result & 0xFF).toString(2).padStart(8, '0')}</span>`;
+      drawALU(op, a, b, result); narrate(`ALU: ${a} ${op} ${b} = ${result} | Carry:${carry} Zero:${zero} Sign:${sign}`);
+    }
+    function aluAnimate() {
+      const a = parseInt(document.getElementById('alu-a').value) || 15;
+      const b = parseInt(document.getElementById('alu-b').value) || 7;
+      let step = 0;
+      const iv = setInterval(() => {
+        step++; if (step > 3) { clearInterval(iv); aluExecute(); return; }
+        drawALUStep(step, a, b, document.getElementById('alu-op').value);
+      }, 500);
+    }
+    function aluBinaryView() {
+      const a = parseInt(document.getElementById('alu-a').value) || 0;
+      const b = parseInt(document.getElementById('alu-b').value) || 0;
+      narrate(`A=${a.toString(2).padStart(8, '0')}b  B=${b.toString(2).padStart(8, '0')}b  (Decimal A:${a}, B:${b})`);
+    }
+    function drawALU(op, a, b, result) {
+      const c = document.getElementById('c-alu'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      // Input A
+      ctx.fillStyle = 'rgba(0,212,255,0.15)'; ctx.strokeStyle = 'rgba(0,212,255,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(20, 40, 130, 50, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,212,255,0.8)'; ctx.font = '11px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText('INPUT A', 85, 58); ctx.font = 'bold 16px Share Tech Mono'; ctx.fillText(String(a || 0), 85, 78);
+      // Input B
+      ctx.fillStyle = 'rgba(0,212,255,0.15)'; ctx.beginPath(); ctx.roundRect(20, 120, 130, 50, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,212,255,0.8)'; ctx.font = '11px Share Tech Mono'; ctx.fillText('INPUT B', 85, 138);
+      ctx.font = 'bold 16px Share Tech Mono'; ctx.fillText(String(b || 0), 85, 158);
+      // ALU body
+      ctx.fillStyle = 'rgba(191,95,255,0.15)'; ctx.strokeStyle = 'rgba(191,95,255,0.7)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(220, 20); ctx.lineTo(380, 60); ctx.lineTo(380, 150); ctx.lineTo(220, 190); ctx.lineTo(260, 105); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(191,95,255,0.9)'; ctx.font = 'bold 15px Orbitron'; ctx.fillText('ALU', 280, 100);
+      ctx.font = '11px Share Tech Mono'; ctx.fillStyle = 'rgba(200,200,255,0.7)'; ctx.fillText(op || '', 285, 120);
+      // Wires in
+      ctx.strokeStyle = 'rgba(0,212,255,0.6)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(150, 65); ctx.lineTo(220, 80); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(150, 145); ctx.lineTo(220, 130); ctx.stroke();
+      // Result
+      ctx.fillStyle = 'rgba(0,255,136,0.15)'; ctx.strokeStyle = 'rgba(0,255,136,0.7)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(450, 60, 160, 80, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,255,136,0.8)'; ctx.font = '11px Share Tech Mono'; ctx.fillText('RESULT', 530, 80);
+      ctx.font = 'bold 20px Share Tech Mono'; ctx.fillStyle = 'rgba(0,255,136,1)'; ctx.fillText(String(result || 0), 530, 108);
+      ctx.font = '11px Share Tech Mono'; ctx.fillStyle = 'rgba(0,212,255,0.5)';
+      ctx.fillText((result || 0).toString(2).padStart(8, '0'), 530, 126);
+      // Arrow
+      ctx.strokeStyle = 'rgba(0,255,136,0.6)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(380, 105); ctx.lineTo(450, 100); ctx.stroke();
+      ctx.textAlign = 'left';
+    }
+    function drawALUStep(step, a, b, op) { drawALU(step < 2 ? '' : op, step >= 1 ? a : 0, step >= 2 ? b : 0, step >= 3 ? eval(`${a}${op === 'ADD' ? '+' : op === 'SUB' ? '-' : '&'}${b}`) : 0); }
+
+    // ─── MODULE 6: BUS ───
+    let busAnimState = { type: 'idle', progress: 0, iv: null };
+    function busReadOp() {
+      document.getElementById('bus-ctrl').value = 'READ';
+      narrate('READ operation: CPU sends address on Address Bus, Memory puts data on Data Bus');
+      animateBus('read');
+    }
+    function busWriteOp() {
+      document.getElementById('bus-ctrl').value = 'WRITE';
+      narrate('WRITE operation: CPU sends address + data on buses, Memory stores value');
+      animateBus('write');
+    }
+    function busIOOp() {
+      document.getElementById('bus-ctrl').value = 'I/O';
+      narrate('I/O Transfer: CPU communicates with I/O controller via bus');
+      animateBus('io');
+    }
+    function busReset() { busAnimState.type = 'idle'; if (busAnimState.iv) clearInterval(busAnimState.iv); drawBus(); }
+    function animateBus(type) {
+      busAnimState.type = type; busAnimState.progress = 0;
+      if (busAnimState.iv) clearInterval(busAnimState.iv);
+      busAnimState.iv = setInterval(() => {
+        busAnimState.progress += 5; if (busAnimState.progress > 100) { clearInterval(busAnimState.iv); }
+        drawBus(type, busAnimState.progress);
+      }, 40);
+    }
+    function drawBus(type, prog) {
+      const c = document.getElementById('c-bus'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const p = prog || 0;
+      // Components
+      const boxes = [{ n: 'CPU', x: 20, y: 100, w: 110, h: 60, c: 'rgba(0,212,255,0.2)', sc: 'rgba(0,212,255,0.7)' },
+      { n: 'MEMORY', x: 320, y: 80, w: 110, h: 100, c: 'rgba(0,255,136,0.15)', sc: 'rgba(0,255,136,0.6)' },
+      { n: 'I/O CTRL', x: 620, y: 100, w: 110, h: 60, c: 'rgba(255,107,53,0.15)', sc: 'rgba(255,107,53,0.6)' }];
+      boxes.forEach(b => {
+        ctx.fillStyle = b.c; ctx.strokeStyle = b.sc; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = b.sc; ctx.font = 'bold 12px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(b.n, b.x + b.w / 2, b.y + b.h / 2 + 4);
+      });
+      // Buses
+      const buses = [
+        { y: 55, label: 'ADDRESS BUS (16-bit)', color: 'rgba(255,215,0,0.7)', dir: 'right' },
+        { y: 130, label: 'DATA BUS (8-bit)', color: 'rgba(0,212,255,0.7)', dir: type === 'write' ? 'right' : 'left' },
+        { y: 205, label: 'CONTROL BUS (READ/WRITE/IRQ)', color: 'rgba(255,107,53,0.7)', dir: 'both' },
+      ];
+      buses.forEach((bus, idx) => {
+        ctx.strokeStyle = bus.color.replace('0.7', '0.3'); ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(130, bus.y); ctx.lineTo(620, bus.y); ctx.stroke();
+        // Animated signal
+        if (p > 0 && type !== 'idle') {
+          const fillP = Math.min(p / 100, 1); const fw = (620 - 130) * fillP;
+          ctx.strokeStyle = bus.color; ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(130, bus.y); ctx.lineTo(130 + fw, bus.y); ctx.stroke();
+          // Particle
+          ctx.fillStyle = bus.color; ctx.beginPath(); ctx.arc(130 + fw, bus.y, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = bus.color.replace('0.7', '0.8'); ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(bus.label, 375, bus.y - 6);
+        // Arrows
+        ctx.fillStyle = bus.color; ctx.font = '11px Share Tech Mono';
+        ctx.fillText('→', 580, bus.y + 4);
+      });
+      // Addr/Data values
+      const addr = document.getElementById('bus-addr').value || '0x00FF';
+      const data = document.getElementById('bus-data').value || '0xAB';
+      ctx.fillStyle = 'rgba(255,215,0,0.8)'; ctx.font = '11px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText(addr, 375, 50);
+      ctx.fillStyle = 'rgba(0,212,255,0.8)'; ctx.fillText(data, 375, 125);
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 7: MEMORY ───
+    function initMemGrid() {
+      const grid = document.getElementById('mem-grid'); if (!grid) return;
+      grid.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const cell = document.createElement('div'); cell.className = 'mem-cell'; cell.id = `mc-${i}`;
+        cell.innerHTML = `<span class="mem-addr">${i.toString(16).toUpperCase().padStart(2, '0')}</span>${memory[i].toString(16).toUpperCase().padStart(2, '0')}`;
+        grid.appendChild(cell);
+      }
+    }
+    function memRead() {
+      const addr = parseInt(document.getElementById('mem-addr-in').value, 16) || 0;
+      const val = memory[addr & 0x3F];
+      animateMemCell(addr, false);
+      document.getElementById('mem-data-in').value = val.toString(16).toUpperCase().padStart(2, '0');
+      STATE.MAR = addr; STATE.MBR = val; STATE.AC = val; updateGlobalRegs();
+      narrate(`READ: M[0x${addr.toString(16).toUpperCase()}] = 0x${val.toString(16).toUpperCase().padStart(2, '0')} → AC`);
+    }
+    function memWrite() {
+      const addr = parseInt(document.getElementById('mem-addr-in').value, 16) || 0;
+      const val = parseInt(document.getElementById('mem-data-in').value, 16) || 0;
+      memory[addr & 0x3F] = val;
+      animateMemCell(addr, true);
+      STATE.MAR = addr; STATE.MBR = val; updateGlobalRegs();
+      narrate(`WRITE: 0x${val.toString(16).toUpperCase().padStart(2, '0')} → M[0x${addr.toString(16).toUpperCase()}]`);
+    }
+    function animateMemCell(addr, write) {
+      const cell = document.getElementById(`mc-${addr & 63}`); if (!cell) return;
+      cell.classList.add(write ? 'modified' : 'accessed');
+      cell.innerHTML = `<span class="mem-addr">${(addr & 63).toString(16).toUpperCase().padStart(2, '0')}</span>${memory[addr & 63].toString(16).toUpperCase().padStart(2, '0')}`;
+      setTimeout(() => cell.classList.remove('modified', 'accessed'), 1500);
+    }
+    function memReset() { memory.fill(0); initMemGrid(); narrate('Memory cleared.'); }
+    function memFillDemo() {
+      [0x4C, 0x4F, 0x41, 0x44, 0x00, 0x0A, 0xAD, 0xD0, 0x00, 0x14, 0x53, 0x54].forEach((v, i) => memory[i] = v);
+      initMemGrid(); narrate('Demo program loaded into memory.');
+    }
+
+    // ─── MODULE 8: CACHE ───
+    let cacheLines = []; let cacheHits = 0, cacheMisses = 0, cacheAccesses = 0;
+    function initCacheTable() {
+      cacheLines = Array.from({ length: 8 }, (_, i) => ({ valid: 0, tag: -1, data: '--', lru: 0 }));
+      renderCacheTable();
+    }
+    function cacheAccess() {
+      const addr = parseInt(document.getElementById('cache-addr-in').value) || 0;
+      const mode = document.getElementById('cache-map').value;
+      const blockAddr = Math.floor(addr / 4);
+      const lineIdx = mode === 'direct' ? addr % 8 : null;
+      let hit = false, targetLine = 0;
+      if (mode === 'direct') {
+        targetLine = addr % 8;
+        hit = cacheLines[targetLine].valid && cacheLines[targetLine].tag === blockAddr;
+      } else {
+        const freeIdx = cacheLines.findIndex(l => !l.valid);
+        const tagIdx = cacheLines.findIndex(l => l.valid && l.tag === blockAddr);
+        hit = tagIdx >= 0;
+        if (!hit) targetLine = freeIdx >= 0 ? freeIdx : cacheLines.reduce((mi, l, i, a) => l.lru < a[mi].lru ? i : mi, 0);
+        else targetLine = tagIdx;
+      }
+      cacheAccesses++;
+      if (hit) { cacheHits++; document.getElementById('cache-hits').textContent = cacheHits; narrate(`CACHE HIT! Address ${addr} → Line ${targetLine} (Tag:${blockAddr})`); }
+      else {
+        cacheMisses++; document.getElementById('cache-misses').textContent = cacheMisses;
+        cacheLines[targetLine] = { valid: 1, tag: blockAddr, data: `0x${(memory[addr] || Math.floor(Math.random() * 255)).toString(16).toUpperCase().padStart(2, '0')}`, lru: cacheAccesses };
+        narrate(`CACHE MISS! Address ${addr} → Load block to Line ${targetLine}`);
+      }
+      const rate = ((cacheHits / cacheAccesses) * 100).toFixed(1) + '%';
+      document.getElementById('cache-rate').textContent = rate;
+      renderCacheTable(targetLine, hit);
+    }
+    function renderCacheTable(highlight, hit) {
+      const tbl = document.getElementById('cache-table'); if (!tbl) return;
+      let html = '<tr><th>Line</th><th>Valid</th><th>Tag</th><th>Data Block</th><th>LRU</th></tr>';
+      cacheLines.forEach((l, i) => {
+        const cls = i === highlight ? (hit ? 'hit-row' : 'miss-row') : '';
+        html += `<tr class="${cls}"><td>${i}</td><td>${l.valid}</td><td>${l.valid ? l.tag : '—'}</td><td>${l.valid ? l.data : '——'}</td><td>${l.valid ? l.lru : '—'}</td></tr>`;
+      });
+      tbl.innerHTML = html;
+    }
+    function cacheRandom() { document.getElementById('cache-addr-in').value = Math.floor(Math.random() * 32); cacheAccess(); }
+    function cacheReset() { cacheHits = 0; cacheMisses = 0; cacheAccesses = 0; initCacheTable(); document.getElementById('cache-hits').textContent = '0'; document.getElementById('cache-misses').textContent = '0'; document.getElementById('cache-rate').textContent = '—'; narrate('Cache flushed. All lines invalid.'); }
+
+    // ─── MODULE 9: PIPELINE ───
+    let pipeState = { cycle: 0, playing: false, iv: null, instructions: ['LOAD R0,10', 'ADD R0,R1', 'STORE R0,100', 'SUB R1,5', 'CMP R0,R1', 'JNE -4'], hazard: false };
+    const pipeStages = ['IF', 'ID', 'EX', 'MEM', 'WB'];
+    let pipeMatrix = [];
+    function pipePlay() {
+      pipeState.playing = true;
+      document.getElementById('pipe-play-btn').textContent = '⏸ Running...';
+      if (pipeState.iv) clearInterval(pipeState.iv);
+      pipeState.iv = setInterval(() => { if (pipeState.playing) pipeStep(); }, 700);
+    }
+    function pipePause() { pipeState.playing = false; clearInterval(pipeState.iv); document.getElementById('pipe-play-btn').textContent = '▶ Start Pipeline'; }
+    function pipeStep() {
+      pipeState.cycle++; STATE.cycle++;
+      const c = pipeState.cycle;
+      // Fill stages
+      pipeStages.forEach((s, i) => {
+        const instrIdx = c - i - 1;
+        const el = document.getElementById(`pi-${s}`);
+        const stageEl = document.getElementById(`ps-${s}`);
+        if (instrIdx >= 0 && instrIdx < pipeState.instructions.length) {
+          const instr = pipeState.instructions[instrIdx];
+          el.textContent = instr;
+          stageEl.className = 'pipe-stage active-stage';
+          if (pipeState.hazard && i === 2 && instrIdx > 0) stageEl.className = 'pipe-stage stall-stage';
+        } else { el.textContent = '—'; stageEl.className = 'pipe-stage'; }
+      });
+      // Draw timing diagram
+      if (!pipeMatrix[pipeState.cycle - 1]) pipeMatrix[pipeState.cycle - 1] = [];
+      pipeStages.forEach((s, i) => {
+        const instrIdx = pipeState.cycle - i - 1;
+        if (!pipeMatrix[instrIdx]) pipeMatrix[instrIdx] = [];
+        if (instrIdx >= 0 && instrIdx < pipeState.instructions.length) pipeMatrix[instrIdx][i] = pipeState.cycle;
+      });
+      drawPipeTimingDiagram();
+      // Performance
+      const n = Math.min(c, pipeState.instructions.length);
+      const idealCycles = pipeState.instructions.length + pipeStages.length - 1;
+      const nonPipeCycles = pipeState.instructions.length * pipeStages.length;
+      document.getElementById('pipe-perf').textContent =
+        `Cycle: ${c} | Instructions: ${n} | Speedup: ${(nonPipeCycles / (idealCycles)).toFixed(2)}x | CPI: ${(c / Math.max(n, 1)).toFixed(2)}`;
+      narrate(`Pipeline Cycle ${c}: ${pipeState.instructions.slice(0, 5).map((ins, i) => pipeStages[pipeState.cycle - i - 1] ? `[${pipeStages[pipeState.cycle - i - 1]}]${ins.substring(0, 6)}` : '').filter(Boolean).join(' → ')}`);
+      if (c > 12) { pipeReset(); }
+    }
+    function pipeReset() { pipePause(); pipeState.cycle = 0; pipeMatrix = []; pipeStages.forEach(s => { document.getElementById(`pi-${s}`).textContent = '—'; document.getElementById(`ps-${s}`).className = 'pipe-stage'; }); document.getElementById('pipe-play-btn').textContent = '▶ Start Pipeline'; drawPipe(); }
+    function pipeInjectHazard() { pipeState.hazard = !pipeState.hazard; document.getElementById('hazard-log').textContent = pipeState.hazard ? 'DATA HAZARD injected! RAW dependency on R0 — pipeline stall inserted.' : 'Hazard cleared.'; narrate(pipeState.hazard ? '⚠ Data hazard injected — observe stall in EX stage' : 'Hazard cleared.'); }
+    function drawPipe() { const c = document.getElementById('c-pipe'); if (!c) return; const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height); ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = 'rgba(0,212,255,0.3)'; ctx.font = '11px Share Tech Mono'; ctx.fillText('Run pipeline to see timing diagram', 20, 100); }
+    function drawPipeTimingDiagram() {
+      const c = document.getElementById('c-pipe'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      const cellW = 60, cellH = 28, startX = 100, startY = 10;
+      const colors = ['rgba(0,212,255,0.7)', 'rgba(0,255,136,0.7)', 'rgba(255,215,0,0.7)', 'rgba(191,95,255,0.7)', 'rgba(255,107,53,0.7)'];
+      const nCols = Math.min(pipeState.cycle, 10);
+      // Column headers (cycles)
+      for (let col = 0; col < nCols; col++) {
+        ctx.fillStyle = 'rgba(0,212,255,0.4)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(`C${col + 1}`, startX + col * cellW + cellW / 2, startY + 14);
+      }
+      // Rows (instructions)
+      pipeState.instructions.slice(0, 6).forEach((instr, row) => {
+        ctx.fillStyle = 'rgba(90,138,176,0.7)'; ctx.font = '9px Share Tech Mono'; ctx.textAlign = 'right';
+        ctx.fillText(instr.substring(0, 10), startX - 5, startY + 30 + row * cellH + 14);
+        for (let col = 0; col < nCols; col++) {
+          const stageIdx = col - row;
+          if (stageIdx >= 0 && stageIdx < pipeStages.length) {
+            ctx.fillStyle = colors[stageIdx].replace('0.7', '0.2');
+            ctx.strokeStyle = colors[stageIdx]; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(startX + col * cellW + 2, startY + 30 + row * cellH, cellW - 4, cellH - 3, 3); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = colors[stageIdx]; ctx.font = '9px Share Tech Mono'; ctx.textAlign = 'center';
+            ctx.fillText(pipeStages[stageIdx], startX + col * cellW + cellW / 2, startY + 30 + row * cellH + 14);
+          }
+        }
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 10: I/O ───
+    function ioProgram() { drawIO('programmed'); narrate('Programmed I/O: CPU polls device status register in a loop — busy waiting.'); }
+    function ioInterrupt() {
+      drawIO('interrupt');
+      const row = document.getElementById(`ivt-${Math.floor(Math.random() * 4)}`);
+      if (row) row.cells[4].textContent = 'ACTIVE'; row.cells[4].style.color = 'var(--accent2)';
+      setTimeout(() => { if (row) { row.cells[4].textContent = 'IDLE'; row.cells[4].style.color = 'var(--text-dim)'; } }, 2000);
+      narrate('INTERRUPT triggered! CPU saves context, jumps to ISR, executes handler, restores context.');
+    }
+    function ioDMA() { drawIO('dma'); narrate('DMA Transfer: DMA controller moves data directly between I/O device and memory — CPU is free!'); }
+    function ioReset() { drawIO(); narrate('I/O system reset.'); }
+    function drawIO(mode) {
+      const c = document.getElementById('c-io'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const comps = [
+        { n: 'CPU', x: 20, y: 90, w: 100, h: 100, c: 'rgba(0,212,255,0.2)', sc: 'rgba(0,212,255,0.7)' },
+        { n: 'MEMORY', x: 280, y: 90, w: 100, h: 100, c: 'rgba(0,255,136,0.15)', sc: 'rgba(0,255,136,0.6)' },
+        { n: 'DMA CTRL', x: 280, y: 10, w: 100, h: 60, c: 'rgba(255,215,0,0.15)', sc: 'rgba(255,215,0,0.6)' },
+        { n: 'I/O CTRL', x: 540, y: 90, w: 100, h: 70, c: 'rgba(255,107,53,0.15)', sc: 'rgba(255,107,53,0.6)' },
+        { n: 'KEYBOARD', x: 650, y: 50, w: 90, h: 40, c: 'rgba(191,95,255,0.15)', sc: 'rgba(191,95,255,0.6)' },
+        { n: 'DISK', x: 650, y: 110, w: 90, h: 40, c: 'rgba(191,95,255,0.15)', sc: 'rgba(191,95,255,0.6)' },
+        { n: 'INT CTRL', x: 160, y: 10, w: 90, h: 50, c: 'rgba(255,68,68,0.15)', sc: 'rgba(255,68,68,0.6)' },
+      ];
+      comps.forEach(b => {
+        ctx.fillStyle = b.c; ctx.strokeStyle = b.sc; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = b.sc; ctx.font = 'bold 10px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(b.n, b.x + b.w / 2, b.y + b.h / 2 + 4);
+      });
+      // Draw active connections based on mode
+      const paths = {
+        programmed: [[70, 140, 280, 140]],
+        interrupt: [[120, 40, 160, 35], [205, 35, 280, 140], [70, 90, 160, 35]],
+        dma: [[120, 40, 280, 40], [330, 70, 330, 90], [540, 125, 640, 125]],
+      };
+      if (mode && paths[mode]) {
+        ctx.strokeStyle = mode === 'interrupt' ? 'rgba(255,68,68,0.8)' : mode === 'dma' ? 'rgba(255,215,0,0.8)' : 'rgba(0,212,255,0.8)';
+        ctx.lineWidth = 3; ctx.setLineDash([6, 3]);
+        paths[mode].forEach(p => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.stroke(); });
+        ctx.setLineDash([]);
+      }
+      // Buses
+      ctx.strokeStyle = 'rgba(0,212,255,0.2)'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(120, 140); ctx.lineTo(540, 140); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,212,255,0.4)'; ctx.font = '9px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText('SYSTEM BUS', 330, 170); ctx.textAlign = 'left';
+      // Mode label
+      if (mode) {
+        ctx.fillStyle = 'rgba(255,215,0,0.2)'; ctx.beginPath(); ctx.roundRect(20, 200, 200, 30, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(255,215,0,0.9)'; ctx.font = 'bold 11px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(`MODE: ${mode.toUpperCase()}`, 120, 220); ctx.textAlign = 'left';
+      }
+    }
+
+    // ─── MODULE 11: BUS ARBITRATION ───
+    let arbDevices = [{ n: 'CPU', req: 0, grant: 0 }, { n: 'DMA', req: 0, grant: 0 }, { n: 'GPU', req: 0, grant: 0 }, { n: 'NET', req: 0, grant: 0 }];
+    let arbCycle = 0;
+    function busArbRandom() { arbDevices.forEach(d => { d.req = Math.random() > 0.4 ? 1 : 0; d.grant = 0; }); busArbStep(); }
+    function busArbStep() {
+      const mode = document.getElementById('arb-mode').value;
+      arbDevices.forEach(d => d.grant = 0);
+      if (mode === 'Fixed Priority') { const winner = arbDevices.find(d => d.req); if (winner) winner.grant = 1; }
+      else if (mode === 'Round Robin') { const start = arbCycle % arbDevices.length; for (let i = 0; i < arbDevices.length; i++) { const d = arbDevices[(start + i) % arbDevices.length]; if (d.req) { d.grant = 1; break; } } arbCycle++; }
+      else { const reqs = arbDevices.filter(d => d.req); if (reqs.length) { const last = arbDevices.findIndex(d => d.grant); const next = reqs[(reqs.indexOf(arbDevices.find(d => d.grant)) + 1) % reqs.length]; if (next) next.grant = 1; else reqs[0].grant = 1; } }
+      drawArb(); const winner = arbDevices.find(d => d.grant); narrate(winner ? `Bus granted to ${winner.n}` : 'No bus requests pending.');
+    }
+    function busArbReset() { arbDevices.forEach(d => { d.req = 0; d.grant = 0; }); drawArb(); }
+    function drawArb() {
+      const c = document.getElementById('c-arb'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      // Bus
+      ctx.fillStyle = 'rgba(0,212,255,0.15)'; ctx.strokeStyle = 'rgba(0,212,255,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(50, 110, 660, 30, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,212,255,0.5)'; ctx.font = '11px Share Tech Mono'; ctx.textAlign = 'center'; ctx.fillText('SHARED SYSTEM BUS', 380, 130);
+      // Arbiter
+      ctx.fillStyle = 'rgba(255,215,0,0.15)'; ctx.strokeStyle = 'rgba(255,215,0,0.7)';
+      ctx.beginPath(); ctx.roundRect(330, 170, 100, 50, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,215,0,0.8)'; ctx.font = 'bold 11px Share Tech Mono'; ctx.textAlign = 'center'; ctx.fillText('ARBITER', 380, 200);
+      // Devices
+      arbDevices.forEach((d, i) => {
+        const x = 70 + i * 180; const y = 20; const req = d.req; const grant = d.grant;
+        ctx.fillStyle = grant ? 'rgba(0,255,136,0.2)' : req ? 'rgba(255,107,53,0.15)' : 'rgba(13,30,46,0.7)';
+        ctx.strokeStyle = grant ? 'rgba(0,255,136,0.8)' : req ? 'rgba(255,107,53,0.6)' : 'rgba(26,58,92,0.5)';
+        ctx.lineWidth = grant ? 2.5 : 1;
+        ctx.beginPath(); ctx.roundRect(x, y, 120, 60, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = grant ? 'var(--accent2)' : req ? 'var(--accent3)' : 'rgba(0,212,255,0.6)';
+        ctx.font = 'bold 12px Share Tech Mono'; ctx.textAlign = 'center'; ctx.fillText(d.n, x + 60, y + 22);
+        ctx.font = '10px Share Tech Mono';
+        ctx.fillStyle = 'rgba(90,138,176,0.7)'; ctx.fillText(`REQ:${req}`, x + 40, y + 40);
+        ctx.fillStyle = grant ? 'var(--accent2)' : 'rgba(90,138,176,0.7)'; ctx.fillText(`GNT:${grant}`, x + 85, y + 40);
+        // Wire to bus
+        ctx.strokeStyle = grant ? 'rgba(0,255,136,0.6)' : req ? 'rgba(255,107,53,0.4)' : 'rgba(26,58,92,0.4)';
+        ctx.lineWidth = grant ? 2 : 1; ctx.setLineDash(req && !grant ? [4, 3] : []);
+        ctx.beginPath(); ctx.moveTo(x + 60, y + 60); ctx.lineTo(x + 60, 110); ctx.stroke(); ctx.setLineDash([]);
+        if (grant) {
+          ctx.fillStyle = 'rgba(0,255,136,0.9)'; ctx.font = 'bold 9px Share Tech Mono'; ctx.fillText('BUS MASTER', x + 60, y + 52);
+        }
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 12: CONTROL UNIT ───
+    let cuStep = 0;
+    const microSeqs = {
+      LOAD: [{ sig: 'PC_out,MAR_in', src: 'PC', dst: 'MAR', act: 'MAR←PC' }, { sig: 'Memory_read,MBR_in', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' },
+      { sig: 'MBR_out,IR_in', src: 'MBR', dst: 'IR', act: 'IR←MBR' }, { sig: 'PC_inc', src: 'PC', dst: 'PC', act: 'PC←PC+1' },
+      { sig: 'IR[addr]_out,MAR_in', src: 'IR', dst: 'MAR', act: 'MAR←IR[addr]' }, { sig: 'Memory_read,MBR_in', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' },
+      { sig: 'MBR_out,AC_in', src: 'MBR', dst: 'AC', act: 'AC←MBR' }],
+      STORE: [{ sig: 'PC_out,MAR_in', src: 'PC', dst: 'MAR', act: 'MAR←PC' }, { sig: 'Memory_read,MBR_in', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' },
+      { sig: 'MBR_out,IR_in', src: 'MBR', dst: 'IR', act: 'IR←MBR' }, { sig: 'IR[addr]_out,MAR_in', src: 'IR', dst: 'MAR', act: 'MAR←IR[addr]' },
+      { sig: 'AC_out,MBR_in', src: 'AC', dst: 'MBR', act: 'MBR←AC' }, { sig: 'Memory_write', src: 'MBR', dst: 'MEM', act: 'M[MAR]←MBR' }],
+      ADD: [{ sig: 'PC_out,MAR_in', src: 'PC', dst: 'MAR', act: 'MAR←PC' }, { sig: 'Memory_read', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' },
+      { sig: 'MBR_out,IR_in', src: 'MBR', dst: 'IR', act: 'IR←MBR' }, { sig: 'IR[addr]→MAR', src: 'IR', dst: 'MAR', act: 'MAR←IR[addr]' },
+      { sig: 'Memory_read', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' }, { sig: 'ALU_add,AC_in', src: 'ALU', dst: 'AC', act: 'AC←AC+MBR' }],
+      JUMP: [{ sig: 'PC_out,MAR_in', src: 'PC', dst: 'MAR', act: 'MAR←PC' }, { sig: 'Memory_read', src: 'MEM', dst: 'MBR', act: 'MBR←M[MAR]' },
+      { sig: 'MBR_out,IR_in', src: 'MBR', dst: 'IR', act: 'IR←MBR' }, { sig: 'IR[addr]→PC', src: 'IR', dst: 'PC', act: 'PC←IR[addr]' }],
+    };
+    function cuExecute() { cuStep = 0; renderMicroTable(); cuAnimateFull(); }
+    function cuAnimateFull() {
+      const instr = document.getElementById('cu-instr').value;
+      const seq = microSeqs[instr] || microSeqs.LOAD;
+      let step = 0; const iv = setInterval(() => {
+        if (step >= seq.length) { clearInterval(iv); return; }
+        cuStep = step; renderMicroTable(step); drawCU(seq[step], step); narrate(`CU Step ${step + 1}: ${seq[step].act}`); step++; STATE.cycle++; updateGlobalRegs();
+      }, 600);
+    }
+    function cuStep2() { renderMicroTable(cuStep); cuStep++; }
+    function renderMicroTable(highlight) {
+      const instr = document.getElementById('cu-instr').value;
+      const seq = microSeqs[instr] || microSeqs.LOAD;
+      let html = '<tr><th>Step</th><th>Signal</th><th>Source</th><th>Dest</th><th>Action</th></tr>';
+      seq.forEach((s, i) => {
+        html += `<tr class="${i === highlight ? 'highlight-row' : ''}"><td>${i + 1}</td><td style="color:var(--accent3)">${s.sig}</td><td>${s.src}</td><td>${s.dst}</td><td>${s.act}</td></tr>`;
+      });
+      document.getElementById('micro-table').innerHTML = html;
+    }
+    function drawCU(active, stepN) {
+      const c = document.getElementById('c-cu'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const comps = [
+        { n: 'MEMORY', x: 20, y: 80, w: 100, h: 100 }, { n: 'MAR', x: 160, y: 60, w: 80, h: 35 }, { n: 'MBR', x: 160, y: 110, w: 80, h: 35 },
+        { n: 'IR', x: 160, y: 160, w: 80, h: 35 }, { n: 'PC', x: 160, y: 20, w: 80, h: 30 }, { n: 'CU', x: 310, y: 60, w: 110, h: 80 },
+        { n: 'ALU', x: 310, y: 160, w: 110, h: 60 }, { n: 'AC', x: 480, y: 165, w: 80, h: 35 },
+      ];
+      comps.forEach(comp => {
+        const isActive = active && (comp.n === active.src || comp.n === active.dst);
+        ctx.fillStyle = isActive ? 'rgba(0,212,255,0.2)' : 'rgba(13,30,46,0.7)';
+        ctx.strokeStyle = isActive ? 'rgba(0,212,255,0.9)' : 'rgba(26,58,92,0.5)';
+        ctx.lineWidth = isActive ? 2 : 1; ctx.beginPath(); ctx.roundRect(comp.x, comp.y, comp.w, comp.h, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isActive ? '#fff' : 'rgba(0,212,255,0.6)'; ctx.font = 'bold 10px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(comp.n, comp.x + comp.w / 2, comp.y + comp.h / 2 + 4);
+      });
+      if (active) {
+        ctx.fillStyle = 'rgba(255,215,0,0.15)'; ctx.beginPath(); ctx.roundRect(20, 200, 300, 50, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(255,215,0,0.8)'; ctx.font = '11px Share Tech Mono'; ctx.textAlign = 'left';
+        ctx.fillText(`Active Signal: ${active.sig}`, 30, 220); ctx.fillText(`Action: ${active.act}`, 30, 238);
+      }
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 13: ADDRESSING MODES ───
+    const addrModeInfo = {
+      immediate: { title: 'Immediate Addressing', desc: 'Operand is part of instruction. No memory access needed.', example: 'MOV R0, #42 → R0 = 42', addr: 'EA = none (value in instruction)' },
+      direct: { title: 'Direct Addressing', desc: 'Instruction contains effective address of operand.', example: 'LOAD 0x200 → AC = M[0x200]', addr: 'EA = address field of instruction' },
+      indirect: { title: 'Indirect Addressing', desc: 'Instruction contains address of address of operand.', example: 'LOAD @0x200 → AC = M[M[0x200]]', addr: 'EA = M[address field]' },
+      register: { title: 'Register Addressing', desc: 'Operand is in a CPU register.', example: 'ADD R0, R1 → R0 = R0 + R1', addr: 'EA = register number' },
+      indexed: { title: 'Indexed Addressing', desc: 'EA = base address + index register value.', example: 'LOAD 100(R2) → AC = M[100+R2]', addr: 'EA = base + index register' },
+      relative: { title: 'Relative (PC-Relative) Addressing', desc: 'EA = PC + displacement (used for branch instructions).', example: 'JMP +5 → PC = PC + 5', addr: 'EA = PC + displacement' },
+      autoincrement: { title: 'Auto-Increment Addressing', desc: 'Register used as address, then incremented.', example: 'LOAD (R0)+ → AC=M[R0]; R0=R0+1', addr: 'EA = R; R = R+1' },
+      autodecrement: { title: 'Auto-Decrement Addressing', desc: 'Register decremented, then used as address.', example: 'LOAD -(R0) → R0=R0-1; AC=M[R0]', addr: 'EA = --R' },
+    };
+    function showAddrMode(mode) {
+      const info = addrModeInfo[mode]; if (!info) return;
+      document.getElementById('addr-explain').innerHTML = `<h3>${info.title}</h3><p style="margin-bottom:8px;">${info.desc}</p><p style="color:var(--accent2);font-family:Share Tech Mono,monospace;font-size:0.75rem;margin-bottom:6px;">Example: ${info.example}</p><p style="color:var(--accent4);font-family:Share Tech Mono,monospace;font-size:0.72rem;">Formula: ${info.addr}</p>`;
+      document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('selected'));
+      event.target.classList.add('selected');
+      drawAddr(mode); narrate(`${info.title}: ${info.desc}`);
+    }
+    function drawAddr(mode) {
+      const c = document.getElementById('c-addr'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const info = addrModeInfo[mode] || addrModeInfo.immediate;
+      // Instruction box
+      ctx.fillStyle = 'rgba(0,212,255,0.15)'; ctx.strokeStyle = 'rgba(0,212,255,0.7)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(20, 50, 200, 60, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,212,255,0.6)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'center'; ctx.fillText('INSTRUCTION', 120, 65);
+      ctx.fillStyle = 'rgba(0,212,255,0.9)'; ctx.font = 'bold 12px Share Tech Mono'; ctx.fillText('OPCODE | OPERAND', 120, 90);
+      // Memory
+      ctx.fillStyle = 'rgba(0,255,136,0.1)'; ctx.strokeStyle = 'rgba(0,255,136,0.5)';
+      ctx.beginPath(); ctx.roundRect(480, 20, 200, 180, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,255,136,0.6)'; ctx.font = '10px Share Tech Mono'; ctx.fillText('MEMORY', 580, 35);
+      [0, 1, 2, 3, 4, 5].forEach((i) => {
+        ctx.fillStyle = i === 2 ? 'rgba(0,255,136,0.2)' : 'transparent';
+        ctx.fillRect(480, 45 + i * 25, 200, 24);
+        ctx.fillStyle = i === 2 ? 'var(--accent2)' : 'rgba(90,138,176,0.5)'; ctx.font = '10px Share Tech Mono';
+        ctx.fillText(`0x${(0x200 + i).toString(16).toUpperCase()}: 0x${(42 + i * 16).toString(16).toUpperCase().padStart(2, '0')}`, 488, 62 + i * 25);
+      });
+      // Arrow
+      const modeArrows = {
+        immediate: [220, 80, 390, 80], direct: [220, 80, 480, 60], indirect: [220, 80, 380, 60, 480, 80],
+        register: [220, 80, 390, 120], indexed: [220, 80, 480, 70], relative: [120, 110, 380, 110, 480, 80]
+      };
+      ctx.strokeStyle = 'rgba(255,215,0,0.7)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(220, 80); ctx.lineTo(480, 60); ctx.stroke(); ctx.setLineDash([]);
+      // EA display
+      ctx.fillStyle = 'rgba(255,215,0,0.15)'; ctx.beginPath(); ctx.roundRect(280, 100, 160, 50, 5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,215,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,215,0,0.8)'; ctx.font = '10px Share Tech Mono'; ctx.fillText('EA Calc', 360, 115);
+      ctx.font = 'bold 10px Share Tech Mono'; ctx.fillText(info.addr.substring(0, 20), 360, 135);
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 14: PERFORMANCE ───
+    let timingAnim = null; let timingCycle = 0;
+    function calcPerf() {
+      const freq = parseFloat(document.getElementById('perf-freq').value) || 100;
+      const instr = parseFloat(document.getElementById('perf-instr').value) || 1000;
+      const cpi = parseFloat(document.getElementById('perf-cpi').value) || 3;
+      const cycles = instr * cpi; const period = 1 / freq; const time = cycles * period;
+      const mips = freq / cpi;
+      document.getElementById('pf-time').textContent = time >= 1 ? `${time.toFixed(2)}μs` : `${(time * 1000).toFixed(2)}ns`;
+      document.getElementById('pf-mips').textContent = mips.toFixed(1);
+      document.getElementById('pf-cycles').textContent = Math.round(cycles).toLocaleString();
+      document.getElementById('pf-period').textContent = `${(period * 1000).toFixed(1)}ns`;
+      drawTiming();
+    }
+    function drawTiming() {
+      const c = document.getElementById('c-timing'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const signals = [
+        { label: 'CLK', color: 'rgba(0,212,255,0.8)', period: 40, duty: 0.5 },
+        { label: 'ALU', color: 'rgba(0,255,136,0.8)', period: 120, duty: 0.33, offset: 20 },
+        { label: 'MEM', color: 'rgba(255,107,53,0.8)', period: 120, duty: 0.5, offset: 60 },
+        { label: 'WB', color: 'rgba(255,215,0,0.8)', period: 120, duty: 0.25, offset: 90 },
+      ];
+      const startX = 60, w = 680, startY = 15, rowH = 35;
+      signals.forEach((sig, row) => {
+        const y = startY + row * rowH;
+        ctx.fillStyle = 'rgba(90,138,176,0.6)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'right';
+        ctx.fillText(sig.label, startX - 5, y + 14);
+        ctx.strokeStyle = sig.color; ctx.lineWidth = 2; ctx.beginPath();
+        let x = startX + ((timingCycle * 10) % (sig.period));
+        for (let t = 0; t < w; t++) {
+          const phase = ((t + x) % sig.period); const high = phase < sig.period * sig.duty;
+          ctx.lineTo(startX + t, y + (high ? 0 : 20));
+        }
+        ctx.stroke();
+      });
+      ctx.textAlign = 'left';
+    }
+    function timingAnimate() {
+      if (timingAnim) clearInterval(timingAnim);
+      timingAnim = setInterval(() => { timingCycle += 1; drawTiming(); }, 50);
+    }
+    function timingStop() { clearInterval(timingAnim); }
+    function amdahlCalc() {
+      const p = 0.7; const s = 4; const speedup = 1 / ((1 - p) + p / s);
+      narrate(`Amdahl's Law: 70% parallel, 4-core speedup = ${speedup.toFixed(2)}x. Max speedup = ${(1 / (1 - p)).toFixed(2)}x.`);
+    }
+
+    // ─── MODULE 15: ASSEMBLY SANDBOX ───
+    const ASM_REGS = { R0: 0, R1: 0, R2: 0, R3: 0, R4: 0, R5: 0, R6: 0, R7: 0, SP: 255, PC: 0 };
+    const ASM_FLAGS = { Z: 0, C: 0, S: 0, V: 0 };
+    const ASM_STACK = [];
+    let asmLines = [], asmPC = 0, asmLabels = {};
+
+    function asmParse(code) {
+      asmLabels = {};
+      const raw = code.split('\n').map(l => l.trim().replace(/;.*/, '').trim()).filter(Boolean);
+      // First pass: find labels
+      const lines = []; let lineNum = 0;
+      raw.forEach(l => {
+        const lm = l.match(/^(\w+):\s*(.*)/);
+        if (lm) { asmLabels[lm[1]] = lineNum; if (lm[2]) lines.push(lm[2]), lineNum++; }
+        else { lines.push(l); lineNum++; }
+      });
+      return lines;
+    }
+
+    function asmExecuteInstr(instr) {
+      const p = instr.trim().split(/[\s,]+/).filter(Boolean);
+      const op = p[0].toUpperCase();
+      const getVal = v => {
+        if (!v) return 0; if (v.match(/^-?\d+$/)) return parseInt(v);
+        if (v.match(/^0x/i)) return parseInt(v, 16);
+        return ASM_REGS[v.toUpperCase()] !== undefined ? ASM_REGS[v.toUpperCase()] : 0;
+      };
+      const setReg = (r, v) => { if (ASM_REGS[r.toUpperCase()] !== undefined) ASM_REGS[r.toUpperCase()] = v & 0xFFFF; };
+      const setFlags = (v) => { ASM_FLAGS.Z = v === 0 ? 1 : 0; ASM_FLAGS.S = v < 0 ? 1 : 0; };
+      let jumped = false;
+      switch (op) {
+        case 'MOV': setReg(p[1], getVal(p[2])); setFlags(getVal(p[2])); break;
+        case 'ADD': { const r = getVal(p[1]) + getVal(p[2]); setReg(p[1], r); setFlags(r); ASM_FLAGS.C = r > 65535 ? 1 : 0; break; }
+        case 'SUB': { const r = getVal(p[1]) - getVal(p[2]); setReg(p[1], r); setFlags(r); ASM_FLAGS.C = r < 0 ? 1 : 0; break; }
+        case 'MUL': { const r = getVal(p[1]) * getVal(p[2]); setReg(p[1], r); setFlags(r); break; }
+        case 'DIV': { const d = getVal(p[2]); if (d !== 0) { const r = Math.floor(getVal(p[1]) / d); setReg(p[1], r); setFlags(r); } break; }
+        case 'AND': { const r = getVal(p[1]) & getVal(p[2]); setReg(p[1], r); setFlags(r); break; }
+        case 'OR': { const r = getVal(p[1]) | getVal(p[2]); setReg(p[1], r); setFlags(r); break; }
+        case 'XOR': { const r = getVal(p[1]) ^ getVal(p[2]); setReg(p[1], r); setFlags(r); break; }
+        case 'NOT': { const r = ~getVal(p[1]) & 0xFFFF; setReg(p[1], r); setFlags(r); break; }
+        case 'CMP': setFlags(getVal(p[1]) - getVal(p[2])); ASM_FLAGS.C = getVal(p[1]) < getVal(p[2]) ? 1 : 0; break;
+        case 'JMP': if (asmLabels[p[1]] !== undefined) { asmPC = asmLabels[p[1]] - 1; jumped = true; } break;
+        case 'JE': case 'JZ': if (ASM_FLAGS.Z) { asmPC = asmLabels[p[1]] !== undefined ? asmLabels[p[1]] - 1 : asmPC + (parseInt(p[1]) || 0); jumped = true; } break;
+        case 'JNE': case 'JNZ': if (!ASM_FLAGS.Z) { asmPC = asmLabels[p[1]] !== undefined ? asmLabels[p[1]] - 1 : asmPC + (parseInt(p[1]) || 0); jumped = true; } break;
+        case 'JG': if (!ASM_FLAGS.Z && !ASM_FLAGS.S) { asmPC = asmLabels[p[1]] !== undefined ? asmLabels[p[1]] - 1 : asmPC + (parseInt(p[1]) || 0); jumped = true; } break;
+        case 'JL': if (ASM_FLAGS.S) { asmPC = asmLabels[p[1]] !== undefined ? asmLabels[p[1]] - 1 : asmPC + (parseInt(p[1]) || 0); jumped = true; } break;
+        case 'JC': if (ASM_FLAGS.C) { asmPC = asmLabels[p[1]] !== undefined ? asmLabels[p[1]] - 1 : asmPC + (parseInt(p[1]) || 0); jumped = true; } break;
+        case 'PUSH': ASM_STACK.push(getVal(p[1])); ASM_REGS.SP--; break;
+        case 'POP': if (ASM_STACK.length > 0) { setReg(p[1], ASM_STACK.pop()); ASM_REGS.SP++; } break;
+        case 'NOP': break;
+        case 'HLT': return { halt: true };
+        default: return { error: `Unknown instruction: ${op}` };
+      }
+      // Sync to STATE
+      STATE.R = [ASM_REGS.R0, ASM_REGS.R1, ASM_REGS.R2, ASM_REGS.R3, ASM_REGS.R4, ASM_REGS.R5, ASM_REGS.R6, ASM_REGS.R7];
+      STATE.flags = { C: ASM_FLAGS.C, Z: ASM_FLAGS.Z, S: ASM_FLAGS.S, V: ASM_FLAGS.V };
+      updateGlobalRegs();
+      return { jumped };
+    }
+
+    function asmRun() {
+      const code = document.getElementById('asm-code').value;
+      asmLines = asmParse(code); asmPC = 0;
+      Object.keys(ASM_REGS).forEach(r => ASM_REGS[r] = 0); ASM_REGS.SP = 255;
+      ASM_STACK.length = 0; ASM_FLAGS.Z = 0; ASM_FLAGS.C = 0; ASM_FLAGS.S = 0; ASM_FLAGS.V = 0;
+      const out = document.getElementById('asm-output'); out.innerHTML = '';
+      let maxSteps = 1000, step = 0;
+      while (asmPC < asmLines.length && step < maxSteps) {
+        const line = asmLines[asmPC]; step++;
+        if (!line) { asmPC++; continue; }
+        const result = asmExecuteInstr(line);
+        const div = document.createElement('div'); div.className = `asm-line ${result.error ? 'err' : result.halt ? 'ok' : 'exec'}`;
+        div.textContent = `[${String(asmPC).padStart(3, '0')}] ${line}${result.error ? ' → ERROR: ' + result.error : result.halt ? ' → HALT' : ''}`;
+        out.appendChild(div);
+        if (result.halt || result.error) break;
+        asmPC++; STATE.cycle++;
+      }
+      if (step >= maxSteps) { const div = document.createElement('div'); div.className = 'asm-line err'; div.textContent = '[STOP] Max steps reached (infinite loop protection)'; out.appendChild(div); }
+      out.scrollTop = out.scrollHeight;
+      updateAsmRegDisplay(); updateAsmStack();
+      narrate(`Assembly executed: ${step} instructions. PC=${asmPC}`);
+    }
+
+    function asmStep() {
+      const code = document.getElementById('asm-code').value;
+      if (asmPC === 0) asmLines = asmParse(code);
+      if (asmPC >= asmLines.length) { narrate('Program complete. Reset to run again.'); return; }
+      const line = asmLines[asmPC]; const result = asmExecuteInstr(line);
+      const out = document.getElementById('asm-output');
+      const div = document.createElement('div'); div.className = `asm-line ${result.error ? 'err' : result.halt ? 'ok' : 'exec'}`;
+      div.textContent = `[${String(asmPC).padStart(3, '0')}] ${line}${result.halt ? ' → HALT' : ''}${result.error ? ' → ' + result.error : ''}`;
+      out.appendChild(div); out.scrollTop = out.scrollHeight;
+      asmPC++; STATE.cycle++; updateAsmRegDisplay(); updateAsmStack(); updateGlobalRegs();
+      narrate(`Executed: ${line} | PC=${asmPC}`);
+    }
+
+    function asmReset() {
+      asmPC = 0; asmLines = []; ASM_STACK.length = 0;
+      Object.keys(ASM_REGS).forEach(r => ASM_REGS[r] = 0); ASM_REGS.SP = 255;
+      ASM_FLAGS.Z = 0; ASM_FLAGS.C = 0; ASM_FLAGS.S = 0; ASM_FLAGS.V = 0;
+      document.getElementById('asm-output').innerHTML = '<div class="asm-line" style="color:var(--text-dim);">Ready. Click ▶ Run or ⏭ Step.</div>';
+      updateAsmRegDisplay(); updateAsmStack();
+    }
+
+    function asmLoadExample() {
+      const examples = [
+        `; Fibonacci sequence
+MOV R0, 0
+MOV R1, 1
+MOV R2, 8
+LOOP: ADD R0, R1
+      PUSH R0
+      MOV R3, R0
+      MOV R0, R1
+      MOV R1, R3
+      SUB R2, 1
+      CMP R2, 0
+      JNE LOOP
+HLT`,
+        `; Bubble sort simulation (simplified)
+MOV R0, 5
+MOV R1, 3
+MOV R2, 8
+MOV R3, 1
+CMP R0, R1
+JL SWAP1
+SWAP1: MOV R4, R0
+MOV R0, R1
+MOV R1, R4
+CMP R1, R2
+JL DONE
+MOV R4, R1
+MOV R1, R2
+MOV R2, R4
+DONE: HLT`];
+      document.getElementById('asm-code').value = examples[Math.floor(Math.random() * examples.length)];
+    }
+
+    function updateAsmRegDisplay() {
+      const d = document.getElementById('asm-reg-display'); if (!d) return;
+      d.innerHTML = Object.entries(ASM_REGS).map(([r, v]) =>
+        `<div class="reg-box ${STATE.R[parseInt(r.replace('R', ''))] !== v ? 'highlight' : ''}"><div class="reg-name">${r}</div><div class="reg-val">${String(v).padStart(4, '0')}</div></div>`
+      ).join('');
+    }
+
+    function updateAsmStack() {
+      const d = document.getElementById('asm-stack'); if (!d) return;
+      if (ASM_STACK.length === 0) { d.innerHTML = '<span style="color:var(--text-dim);">Stack empty</span>'; return; }
+      d.innerHTML = ASM_STACK.slice(-12).reverse().map((v, i) =>
+        `<div style="background:${i === 0 ? 'rgba(0,212,255,0.2)' : 'rgba(0,0,0,0.3)'};border:1px solid ${i === 0 ? 'var(--accent)' : 'var(--border)'};padding:4px 8px;border-radius:3px;font-family:Share Tech Mono,monospace;font-size:0.7rem;color:${i === 0 ? 'var(--accent)' : 'var(--text-dim)'};">${String(v).padStart(4, '0')}</div>`
+      ).join('');
+    }
+
+    // ─── MODULE 16: QUIZ ───
+    const QUESTIONS = [
+      { q: 'Which register holds the address of the next instruction?', opts: ['Accumulator', 'Program Counter', 'Instruction Register', 'Memory Buffer Register'], ans: 1, exp: 'PC always points to the next instruction to be executed.', topic: 'cpu' },
+      { q: 'In a direct-mapped cache with 8 lines, which line does address 13 map to?', opts: ['Line 4', 'Line 5', 'Line 3', 'Line 6'], ans: 1, exp: '13 mod 8 = 5. Direct mapping: line = address mod cache_size.', topic: 'memory' },
+      { q: 'What does CPI stand for in CPU performance?', opts: ['Cycles Per Instruction', 'Counts Per Interface', 'CPU Processing Index', 'Clock Phase Interval'], ans: 0, exp: 'CPI = Cycles Per Instruction. Lower CPI = better performance.', topic: 'pipeline' },
+      { q: 'Which bus carries the WRITE signal from CPU to memory?', opts: ['Data Bus', 'Address Bus', 'Control Bus', 'I/O Bus'], ans: 2, exp: 'The Control Bus carries READ/WRITE signals and interrupt lines.', topic: 'cpu' },
+      { q: 'In Two\'s complement, what is the representation of -5 in 8 bits?', opts: ['10000101', '11111011', '11111010', '10000100'], ans: 1, exp: '+5 = 00000101. Invert = 11111010. Add 1 = 11111011.', topic: 'numsys' },
+      { q: 'What is the speedup of a 5-stage pipeline with 100 instructions?', opts: ['5x', '4.5x', '100x', '2.5x'], ans: 0, exp: 'Ideal speedup of a k-stage pipeline = k. For 5 stages = 5x speedup.', topic: 'pipeline' },
+      { q: 'Which cache mapping technique has no conflict misses?', opts: ['Direct Mapped', 'Set Associative', 'Fully Associative', 'None'], ans: 2, exp: 'Fully Associative allows any block to go to any cache line — no conflicts.', topic: 'memory' },
+      { q: 'What is a data hazard in pipelining?', opts: ['Power failure during fetch', 'Instruction depends on result not yet computed', 'Cache miss during decode', 'Branch taken in execute stage'], ans: 1, exp: 'RAW (Read After Write) data hazard: instruction reads a value before a previous instruction has written it.', topic: 'pipeline' },
+      { q: 'In IEEE 754 float, the exponent 10000101 represents what value?', opts: ['5', '133', '6', '256'], ans: 2, exp: '10000101 = 133 decimal. Actual exponent = 133 - 127 (bias) = 6.', topic: 'numsys' },
+      { q: 'What does DMA stand for?', opts: ['Direct Memory Access', 'Data Management Architecture', 'Dynamic Memory Allocation', 'Digital Mode Adapter'], ans: 0, exp: 'DMA allows I/O devices to transfer data directly to/from memory without CPU intervention.', topic: 'io' },
+      { q: 'The XOR of 1101 and 1010 equals?', opts: ['0111', '1010', '1111', '0110'], ans: 0, exp: '1101 XOR 1010 = 0111. XOR gives 1 where bits differ.', topic: 'numsys' },
+      { q: 'Which addressing mode uses EA = PC + displacement?', opts: ['Direct', 'Indirect', 'Relative', 'Indexed'], ans: 2, exp: 'PC-Relative (Relative) addressing: EA = PC + offset. Used for branch instructions.', topic: 'cpu' },
+      { q: 'What happens on a cache miss?', opts: ['CPU halts', 'Data is fetched from main memory into cache', 'Program terminates', 'Cache is flushed'], ans: 1, exp: 'On cache miss, the required block is loaded from main memory into cache, then delivered to CPU.', topic: 'memory' },
+      { q: 'Amdahl\'s Law limits speedup because of:', opts: ['Hardware cost', 'The sequential portion of a program', 'Number of cores', 'Cache size'], ans: 1, exp: "Amdahl's Law: Speedup = 1/((1-P) + P/S). The sequential fraction (1-P) limits maximum speedup.", topic: 'pipeline' },
+      { q: 'A register that temporarily holds data between CPU and memory is:', opts: ['Program Counter', 'Memory Buffer Register', 'Instruction Register', 'Stack Pointer'], ans: 1, exp: 'MBR (Memory Buffer Register) holds data being transferred to/from memory.', topic: 'cpu' },
+      { q: 'Hexadecimal 0xFF equals decimal:', opts: ['255', '256', '128', '15'], ans: 0, exp: '0xFF = 15×16 + 15 = 240+15 = 255 decimal.', topic: 'numsys' },
+      { q: 'Which technique resolves data hazards without stalling the pipeline?', opts: ['Branch prediction', 'Data forwarding', 'Cache prefetch', 'Out-of-order execution'], ans: 1, exp: 'Data forwarding (bypassing) routes computed values directly to the dependent instruction without waiting for WB.', topic: 'pipeline' },
+      { q: 'In microprogrammed control, microinstructions are stored in:', opts: ['RAM', 'ROM (Control Store)', 'Cache', 'Registers'], ans: 1, exp: 'Microinstructions are stored in a control store (ROM), indexed by the microprogram counter.', topic: 'cpu' },
+      { q: 'Which flag is set when arithmetic result is zero?', opts: ['Carry flag', 'Overflow flag', 'Zero flag', 'Sign flag'], ans: 2, exp: 'The Zero flag (Z) is set when an arithmetic or logical operation produces a result of zero.', topic: 'cpu' },
+      { q: 'In set-associative cache with 2-way sets, how many lines can one address map to?', opts: ['1', '2', '4', 'All'], ans: 1, exp: '2-way set associative: address maps to a specific set containing exactly 2 lines — can go to either.', topic: 'memory' },
+    ];
+    let quizScore = 0, quizTotal = 0, currentQ = null;
+    function quizStart() {
+      const topic = document.getElementById('quiz-topic').value;
+      const pool = topic === 'all' ? QUESTIONS : QUESTIONS.filter(q => q.topic === topic);
+      currentQ = pool[Math.floor(Math.random() * pool.length)];
+      document.getElementById('quiz-q').textContent = currentQ.q;
+      const opts = document.getElementById('quiz-opts');
+      opts.innerHTML = currentQ.opts.map((o, i) => `<div class="quiz-opt" onclick="quizAnswer(${i})">${String.fromCharCode(65 + i)}) ${o}</div>`).join('');
+      document.getElementById('quiz-explain').style.display = 'none';
+      document.getElementById('quiz-prog').style.width = (quizTotal > 0 ? (quizScore / quizTotal * 100) + '%' : '0%');
+    }
+    function quizAnswer(idx) {
+      if (!currentQ) return; quizTotal++;
+      const opts = document.querySelectorAll('.quiz-opt');
+      opts.forEach((o, i) => {
+        if (i === currentQ.ans) o.classList.add('correct');
+        else if (i === idx && idx !== currentQ.ans) o.classList.add('wrong');
+        o.onclick = null;
+      });
+      if (idx === currentQ.ans) quizScore++;
+      document.getElementById('quiz-score').textContent = quizScore;
+      document.getElementById('quiz-total').textContent = quizTotal;
+      document.getElementById('quiz-explain').textContent = currentQ.exp;
+      document.getElementById('quiz-explain').style.display = 'block';
+      document.getElementById('quiz-prog').style.width = (quizScore / quizTotal * 100) + '%';
+      narrate(idx === currentQ.ans ? `✓ Correct! ${currentQ.exp}` : `✗ Incorrect. ${currentQ.exp}`);
+    }
+    function quizReset() { quizScore = 0; quizTotal = 0; currentQ = null; document.getElementById('quiz-score').textContent = 0; document.getElementById('quiz-total').textContent = 0; document.getElementById('quiz-q').textContent = 'Click "New Question" to start!'; document.getElementById('quiz-opts').innerHTML = ''; document.getElementById('quiz-explain').style.display = 'none'; document.getElementById('quiz-prog').style.width = '0%'; }
+
+    // ─── MODULE 17: MANUAL CLOCK ───
+    let manualPulses = 0, clkHigh = false, manualAutoIv = null;
+    const clockStates = ['IDLE', 'FETCH: MAR←PC', 'FETCH: MBR←M[MAR]', 'FETCH: IR←MBR, PC++', 'DECODE: Parse IR', 'EXECUTE: ALU Op', 'EXECUTE: Flags', 'WRITEBACK: AC←Result'];
+    function manualClkPulse() {
+      clkHigh = !clkHigh; if (clkHigh) manualPulses++;
+      document.getElementById('manual-clk-disp').textContent = `CLK: ${clkHigh ? 'HIGH' : 'LOW'}`;
+      document.getElementById('manual-clk-disp').style.color = clkHigh ? 'var(--accent2)' : 'var(--accent)';
+      document.getElementById('manual-pulse-count').textContent = manualPulses;
+      const stateIdx = manualPulses % clockStates.length;
+      document.getElementById('manual-state').textContent = clockStates[stateIdx];
+      document.getElementById('clk-state').textContent = clkHigh ? 'HIGH' : 'LOW';
+      // Update wave bars
+      const pct = Math.min((manualPulses / 20) * 100, 100);
+      ['clk', 'pc', 'mar', 'mbr', 'alu'].forEach((s, i) => {
+        const el = document.getElementById(`wf-${s}`); if (el) el.style.width = Math.min(pct * (1 - i * 0.1), 100) + '%';
+      });
+      STATE.cycle++; updateGlobalRegs(); drawClkWave();
+      narrate(`Clock pulse #${manualPulses} — ${clkHigh ? 'Rising' : 'Falling'} edge — State: ${clockStates[stateIdx]}`);
+    }
+    function manualClkReset() { manualPulses = 0; clkHigh = false; document.getElementById('manual-clk-disp').textContent = 'CLK: LOW'; document.getElementById('manual-pulse-count').textContent = 0; document.getElementById('manual-state').textContent = 'IDLE';['clk', 'pc', 'mar', 'mbr', 'alu'].forEach(s => { const el = document.getElementById(`wf-${s}`); if (el) el.style.width = '0%'; }); drawClkWave(); }
+    function manualClkAuto() {
+      if (manualAutoIv) { clearInterval(manualAutoIv); manualAutoIv = null; return; }
+      manualAutoIv = setInterval(manualClkPulse, 500);
+    }
+    function drawClkWave() {
+      const c = document.getElementById('c-clk'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const signals = [
+        { label: 'CLK', color: 'rgba(0,212,255,0.8)', period: 40 },
+        { label: 'PC', color: 'rgba(0,255,136,0.8)', period: 80, offset: 20 },
+        { label: 'MAR', color: 'rgba(255,107,53,0.8)', period: 80, offset: 0 },
+        { label: 'DATA', color: 'rgba(255,215,0,0.8)', period: 160, offset: 40 },
+      ];
+      const startX = 60, w = 680;
+      signals.forEach((sig, row) => {
+        const y = 10 + row * 44; const ph = manualPulses * 10;
+        ctx.fillStyle = 'rgba(90,138,176,0.6)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'right'; ctx.fillText(sig.label, startX - 5, y + 16);
+        ctx.strokeStyle = sig.color; ctx.lineWidth = 2; ctx.beginPath();
+        for (let t = 0; t <= w; t++) {
+          const x = startX + t; const phase = (t + ph + (sig.offset || 0)) % sig.period;
+          const high = phase < sig.period / 2;
+          if (t === 0) ctx.moveTo(x, y + (high ? 2 : 30)); else {
+            const prevHigh = ((t - 1 + ph + (sig.offset || 0)) % sig.period) < sig.period / 2;
+            if (high !== prevHigh) ctx.lineTo(x, y + (prevHigh ? 2 : 30)), ctx.lineTo(x, y + (high ? 2 : 30));
+            else ctx.lineTo(x, y + (high ? 2 : 30));
+          }
+        }
+        ctx.stroke();
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // ─── MODULE 18: FAULT SIMULATOR ───
+    const faultStates = { databus: true, addrbus: true, alu: true, cache: true, cu: true, pc: true, int: true, clk: true };
+    function toggleFault(component) {
+      faultStates[component] = !faultStates[component];
+      const el = document.getElementById(`ft-${component}`);
+      el.classList.toggle('off', !faultStates[component]);
+      STATE.faults[component] = !faultStates[component];
+      updateFaultStatus(); drawFault();
+      narrate(faultStates[component] ? `${component.toUpperCase()} restored to normal.` : `⚠ FAULT: ${component.toUpperCase()} disabled! System behavior will degrade.`);
+    }
+    function updateFaultStatus() {
+      const active = Object.entries(faultStates).filter(([k, v]) => !v).map(([k]) => k.toUpperCase());
+      document.getElementById('rp-faults').textContent = active.length ? active.join(', ') : 'NONE';
+      document.getElementById('rp-faults').style.color = active.length ? 'var(--danger)' : 'var(--accent2)';
+      const log = document.getElementById('fault-log');
+      if (active.length === 0) { log.textContent = 'No faults detected. System nominal.'; log.style.color = 'var(--accent2)'; return; }
+      let msg = '';
+      if (!faultStates.databus) msg += '⚠ DATA BUS: All data transfers failed. CPU cannot read/write memory.\n';
+      if (!faultStates.addrbus) msg += '⚠ ADDRESS BUS: Memory addressing impossible. System cannot access any memory location.\n';
+      if (!faultStates.alu) msg += '⚠ ALU: All arithmetic/logic operations return 0. Programs produce wrong results.\n';
+      if (!faultStates.cache) msg += '⚠ CACHE: Every access is a miss. Performance degrades severely.\n';
+      if (!faultStates.cu) msg += '⚠ CONTROL UNIT: No control signals generated. CPU cannot execute instructions.\n';
+      if (!faultStates.pc) msg += '⚠ PROGRAM COUNTER: Cannot increment. CPU stuck at address 0000 forever.\n';
+      if (!faultStates.int) msg += '⚠ INTERRUPT SYSTEM: All I/O interrupts lost. Devices cannot signal CPU.\n';
+      if (!faultStates.clk) msg += '⚠ CLOCK: CPU completely frozen. No state transitions possible.\n';
+      log.textContent = msg; log.style.color = 'var(--danger)';
+    }
+    function faultRunSim() {
+      const faultCount = Object.values(faultStates).filter(v => !v).length;
+      narrate(faultCount === 0 ? 'All systems nominal. Running normally.' :
+        `Running with ${faultCount} fault(s). Observe degraded behavior in visualization.`);
+      drawFault(true);
+    }
+    function faultRestoreAll() {
+      Object.keys(faultStates).forEach(k => { faultStates[k] = true; const el = document.getElementById(`ft-${k}`); if (el) el.classList.remove('off'); STATE.faults[k] = false; });
+      updateFaultStatus(); drawFault(); narrate('All hardware components restored. System back to normal operation.');
+    }
+    function drawFault(running) {
+      const c = document.getElementById('c-fault'); if (!c) return;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,212,255,0.02)'; ctx.fillRect(0, 0, c.width, c.height);
+      const comps = [
+        { n: 'CLOCK', k: 'clk', x: 20, y: 20 }, { n: 'CPU/CU', k: 'cu', x: 160, y: 20 }, { n: 'PC', k: 'pc', x: 300, y: 20 },
+        { n: 'ALU', k: 'alu', x: 440, y: 20 }, { n: 'ADDR BUS', k: 'addrbus', x: 20, y: 110 }, { n: 'DATA BUS', k: 'databus', x: 160, y: 110 },
+        { n: 'CACHE', k: 'cache', x: 300, y: 110 }, { n: 'INT SYS', k: 'int', x: 440, y: 110 },
+      ];
+      comps.forEach(comp => {
+        const ok = faultStates[comp.k];
+        ctx.fillStyle = ok ? 'rgba(0,255,136,0.1)' : 'rgba(255,68,68,0.15)';
+        ctx.strokeStyle = ok ? 'rgba(0,255,136,0.6)' : 'rgba(255,68,68,0.8)';
+        ctx.lineWidth = ok ? 1 : 2; ctx.beginPath(); ctx.roundRect(comp.x, comp.y, 120, 60, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ok ? 'var(--accent2)' : 'var(--danger)'; ctx.font = 'bold 11px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(comp.n, comp.x + 60, comp.y + 22);
+        ctx.font = '12px Share Tech Mono'; ctx.fillText(ok ? '● OK' : '✗ FAULT', comp.x + 60, comp.y + 42);
+      });
+      // System bus
+      const busOk = faultStates.databus && faultStates.addrbus;
+      ctx.fillStyle = busOk ? 'rgba(0,212,255,0.1)' : 'rgba(255,68,68,0.1)';
+      ctx.strokeStyle = busOk ? 'rgba(0,212,255,0.4)' : 'rgba(255,68,68,0.5)';
+      ctx.lineWidth = busOk ? 1 : 2; ctx.beginPath(); ctx.roundRect(20, 185, 560, 25, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = busOk ? 'rgba(0,212,255,0.5)' : 'rgba(255,68,68,0.6)'; ctx.font = '10px Share Tech Mono'; ctx.textAlign = 'center';
+      ctx.fillText(busOk ? 'SYSTEM BUS — OPERATIONAL' : 'SYSTEM BUS — FAULT DETECTED', 300, 202);
+      ctx.textAlign = 'left';
+    }
+
+    // ─── INIT ───
+    window.addEventListener('load', () => {
+      liveConvert(); drawGate('AND'); drawFDE(); drawBus(); initMemGrid(); initCacheTable(); drawPipe();
+      drawIO(); drawArb(); drawCU(); drawAddr('immediate'); drawTiming(); calcPerf(); drawClkWave(); drawFault();
+      updateGlobalRegs(); updateRegDisplays(); updateAsmRegDisplay(); renderMicroTable();
+      drawRegOrg(); drawALU();
+      narrate('CAO-Visualizer Pro loaded. All 18 modules ready. Select a module from the left panel.');
+    });
+  </script>
+</body>
+
+</html>
